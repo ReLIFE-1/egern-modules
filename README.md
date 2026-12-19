@@ -59,6 +59,45 @@
 
 ---
 
+### 3. YouTube & YouTube Music 增强去广告 (`youtube.sgmodule` / `youtube.plugin` / `youtube.yaml`)
+
+<img src="https://cdn.jsdelivr.net/gh/sooyaaabo/IconLibrary@main/App/YouTube.png" width="48" height="48" alt="YouTube" />
+
+* **模块说明**（`v1.0.0`，移植并优化自 `Maasea/sgmodule`）：去除 YouTube & YouTube Music 开屏/信息流/播放前/中插 (`player/ad_break`)/Shorts 广告，解锁画中画与后台播放，支持视频字幕翻译与 YouTube Music 歌词翻译。
+* **相比上游的核心优化**：
+  * **100% 本地自托管，零第三方 Worker 依赖**：移除上游对 `init-stream.maasea.workers.dev` 的重定向，恢复本地 AES-CTR/HMAC/gzip UMP 解密（`youtube_ump.js`），修复自动连播报错（#111）并支持 `compressionAlgorithm`（NONE/GZIP）安全解析。
+  * **拦截新版中插广告**：在 `Map Local` / `Rewrite` 层直接拦截 `/youtubei/v1/player/ad_break` 返回合法 0 字节空响应（#110），节省流量与脚本耗时。
+  * **补充 `youtubei-att.googleapis.com` 覆盖与 QUIC/HTTP3 防绕过**：阻止相关域名走 QUIC/UDP 443 并剔除 `alt-svc` 响应头，拦截纯 Google 广告域；`MITM` 不含 `*.youtube.com` 避免证书校验异常。
+  * **性能与健壮性修复**：`log_event` 请求脚本改为 `requires-body=0`；保留 Shorts `adClientParams.isAd` 精准判定（#100）；修复空 `User-Agent`/`playabilityStatus`/`captionTracks` 崩溃（#87/#103）；广告缓存升级 `v1.1`（禁止缓存空 `eml` 并限制单表上限 200 条）；恢复 YouTube Music 歌词翻译并支持 Egern 原生 `ctx.env` / `ctx.storage`。
+* **可配置参数**：
+  * `屏蔽上传按钮` / `BLOCK_UPLOAD`：隐藏底栏上传按钮（默认 `true`）
+  * `屏蔽选段按钮` / `BLOCK_IMMERSIVE`：隐藏 YouTube Music 选段按钮（默认 `true`）
+  * `屏蔽Shorts按钮` / `BLOCK_SHORTS`：隐藏底栏 Shorts 按钮（默认 `false`）
+  * `字幕翻译语言` / `CAPTION_LANG`：Google 翻译语言代码（如 `zh-Hans` / `zh-Hant` / `en`），`off` 为关闭（默认 `off`）
+  * `歌词翻译语言` / `LYRIC_LANG`：YouTube Music 歌词翻译语言代码，`off` 为关闭（默认 `off`）
+  * `UMP解密模式` / `UMP_MODE`：`local`（本地解密，推荐）或 `fallback`（轻量回落 `v1/player`）
+  * `启用调试模式` / `DEBUG`：输出详细调试日志（默认 `false`）
+* **CDN 订阅链接（推荐）**：
+  ```text
+  https://cdn.jsdelivr.net/gh/ReLIFE-1/egern-modules@main/youtube.sgmodule
+  ```
+* **Loon Plugin 格式订阅（兼容 Egern）**：
+  ```text
+  https://cdn.jsdelivr.net/gh/ReLIFE-1/egern-modules@main/youtube.plugin
+  ```
+* **Egern 原生 YAML 模块订阅**：
+  ```text
+  https://cdn.jsdelivr.net/gh/ReLIFE-1/egern-modules@main/youtube.yaml
+  ```
+* **GitHub 原始链接**：
+  ```text
+  https://raw.githubusercontent.com/ReLIFE-1/egern-modules/main/youtube.sgmodule
+  ```
+* **一键安装链接**：
+  [📱 在 iOS Safari 中点击一键导入 Egern](egern:/modules/new?url=https%3A%2F%2Fcdn.jsdelivr.net%2Fgh%2FReLIFE-1%2Fegern-modules%40main%2Fyoutube.sgmodule)
+
+---
+
 ## ⚙️ 使用说明
 
 1. 确保 Egern 已生成并安装 CA 证书，在 iOS **设置 -> 通用 -> 关于本机 -> 证书信任设置** 中开启完全信任。
