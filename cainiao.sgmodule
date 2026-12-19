@@ -1,36 +1,86 @@
 #!name=菜鸟App去广告
-#!desc=去除菜鸟App开屏广告、首页大横幅与瀑布流、搜索栏热词、个人中心营销推广、问卷弹窗等
+#!desc=去除菜鸟App开屏广告（含优量汇/穿山甲/FlyAd/RTB）、首页大横幅与瀑布流、搜索栏热词、个人中心与发现页推广、消息中心营销等（适配 8.11+）
 #!author=ReLIFE-1
 #!icon=https://fastly.jsdelivr.net/gh/zirawell/R-Store@main/Res/Icon/App/cainiao.png
 #!category=去广告
+#!system=iOS
+#!date=2026-12-19
 
 [Rule]
-# 阻止阿里 HTTPDNS 调度，强制走系统本地 DNS 解析，确保 MITM 解密稳定生效
+# 1. 禁止菜鸟 MTOP 走 QUIC/UDP 443，强制回落标准 TCP HTTPS 以确保 MITM 解密生效
+AND,((DOMAIN-SUFFIX,cainiao.com),(PROTOCOL,QUIC)),REJECT
+AND,((DOMAIN-SUFFIX,cainiao.com),(PROTOCOL,UDP),(DEST-PORT,443)),REJECT
+AND,((DOMAIN,guide-acs.m.taobao.com),(PROTOCOL,QUIC)),REJECT
+AND,((DOMAIN,guide-acs.m.taobao.com),(PROTOCOL,UDP),(DEST-PORT,443)),REJECT
+
+# 2. 阻止阿里 HTTPDNS / AMDC 调度及优量汇 DNSPod HTTPDNS（防止直连 IP 绕过 MITM）
 DOMAIN,amdc.m.taobao.com,REJECT
-# 阿里/高德广告打点与日志追踪
+DOMAIN,httpdns.alicdn.com,REJECT
+DOMAIN,httpdns-api.aliyuncs.com,REJECT
+DOMAIN,httpdns-sc.aliyuncs.com,REJECT
+IP-CIDR,203.107.1.0/24,REJECT,no-resolve
+AND,((URL-REGEX,"^https?:\/\/.+\/amdc\/mobileDispatch"),(USER-AGENT,"Cainiao4iPhone*")),REJECT
+URL-REGEX,^http:\/\/119\.29\.29\.98\/d\?(?:.*&)?id=6192(?:&|$),REJECT
+
+# 3. 拦截菜鸟内嵌腾讯优量汇 (GDT) 开屏与信息流广告域
+DOMAIN-SUFFIX,gdt.qq.com,REJECT
+DOMAIN-SUFFIX,e.qq.com,REJECT
+DOMAIN-SUFFIX,gdtimg.com,REJECT
+DOMAIN-SUFFIX,ugdtimg.com,REJECT
+DOMAIN,us.l.qq.com,REJECT
+DOMAIN,tdid.m.qq.com,REJECT
+
+# 4. 拦截菜鸟内嵌穿山甲 (Pangolin) / 快手 / 聚合竞价开屏广告 SDK 域
+DOMAIN-KEYWORD,pangolin-sdk-toutiao,REJECT
+DOMAIN-KEYWORD,pglstatp-toutiao,REJECT
+DOMAIN-KEYWORD,pangolin-dsp-toutiao,REJECT
+DOMAIN,ad.zijieapi.com,REJECT
+DOMAIN-SUFFIX,ctobsnssdk.com,REJECT
+DOMAIN-SUFFIX,adkwai.com,REJECT
+DOMAIN-SUFFIX,1rtb.net,REJECT
+DOMAIN-SUFFIX,ubixioe.com,REJECT
+DOMAIN-SUFFIX,iytcdn.com,REJECT
+
+# 5. 拦截菜鸟/阿里广告上报与旁路域名
+DOMAIN,netflow-reply-mtop.cainiao.com,REJECT
 DOMAIN,adashx.m.taobao.com,REJECT
+DOMAIN,adashx.ut.cainiao.com,REJECT
+DOMAIN,h-adashx.ut.cainiao.com,REJECT
+DOMAIN,atoken.m.taobao.com,REJECT
 DOMAIN,optimus-ads.amap.com,REJECT
 DOMAIN,eco.taobao.com,REJECT
+DOMAIN,nbnetflow-reply-log.cn-wulanchabu.log.aliyuncs.com,REJECT
+DOMAIN,admonitor-feedback.cn-hangzhou.log.aliyuncs.com,REJECT
+DOMAIN,adtrack.qianwen.com,REJECT
+DOMAIN,tr.byteurl.cn,REJECT
 
-[URL Rewrite]
-# 开屏广告与多格广告位
-^https?:\/\/(cn-acs\.m|netflow-mtop)\.cainiao\.com\/gw\/mtop\.cainiao\.guoguo\.nbnetflow\.ads\.(show|mshow|index) - reject-dict
+[Header Rewrite]
+# 移除 alt-svc 响应头，防止 MTOP 在 HTTPS 握手后再次升级为 HTTP/3 (QUIC)
+http-response ^https?:\/\/(?:netflow-mtop|nbcps-mtop|cn-acs\.m|e2e-mtop|longquan-mtop)\.cainiao\.com\/ header-del alt-svc
+http-response ^https?:\/\/guide-acs\.m\.taobao\.com\/ header-del alt-svc
+
+[Map Local]
+# 菜鸟 ADX FlyAd 开屏广告
+^https?:\/\/guide-acs\.m\.taobao\.com\/gw\/mtop\.cainiao\.adx\.flyad\.getad data-type=json data="{}" status-code=200
+# guide-acs 域名下的流量广告位
+^https?:\/\/guide-acs\.m\.taobao\.com\/gw\/mtop\.cainiao\.guoguo\.nbnetflow\.ads data-type=json data="{}" status-code=200
 # 搜索栏滚动热词与推广词
-^https?:\/\/cn-acs\.m\.cainiao\.com\/gw\/mtop\.cainiao\.adkeyword\.get - reject-dict
-# 首页瀑布流及运营推广流
-^https?:\/\/(cn-acs\.m|nbcps-mtop)\.cainiao\.com\/gw\/mtop\.cainiao\.nbcps\.presentation\.fetch - reject-dict
+^https?:\/\/cn-acs\.m\.cainiao\.com\/gw\/mtop\.cainiao\.adkeyword\.get data-type=json data="{}" status-code=200
+# cn-acs 流量广告位与寄件券
+^https?:\/\/cn-acs\.m\.cainiao\.com\/gw\/mtop\.cainiao\.guoguo\.nbnetflow\.ads data-type=json data="{}" status-code=200
 # 底栏营销小红点与活动推广
-^https?:\/\/cn-acs\.m\.cainiao\.com\/gw\/mtop\.cainiao\.nbpresentation\.tabbar\.marketing\.get - reject-dict
+^https?:\/\/cn-acs\.m\.cainiao\.com\/gw\/mtop\.cainiao\.nbpresentation\.tabbar\.marketing\.get data-type=json data="{}" status-code=200
 # 调研问卷与弹窗提示
-^https?:\/\/cn-acs\.m\.cainiao\.com\/gw\/mtop\.cainiao\.nbmensa\.research\.researchservice\.(acquire|event|close) - reject-dict
-# 小程序 CPC 推广
-^https?:\/\/cn-acs\.m\.cainiao\.com\/gw\/mtop\.cainiao\.nbopen\.miniapp\.recommend\.cpc - reject-dict
-# 活动中心与积分商城推广
-^https?:\/\/cn-acs\.m\.cainiao\.com\/gw\/mtop\.com\.cainiao\.(cnactivitycenter|cncreditmarket\.hit\.getactivityhit) - reject-dict
+^https?:\/\/cn-acs\.m\.cainiao\.com\/gw\/mtop\.cainiao\.nbmensa\.research\.researchservice\.(acquire|event|close) data-type=json data="{}" status-code=200
+# 小程序推荐与社区驿站广告
+^https?:\/\/cn-acs\.m\.cainiao\.com\/gw\/mtop\.cainiao\.nbopen\.miniapp\.recommend data-type=json data="{}" status-code=200
+^https?:\/\/cn-acs\.m\.cainiao\.com\/gw\/mtop\.cainiao\.cncommunity\.my\.station\.query data-type=json data="{}" status-code=200
+# 活动中心与积分商城角标推广
+^https?:\/\/cn-acs\.m\.cainiao\.com\/gw\/mtop\.com\.cainiao\.(cnactivitycenter|cncreditmarket\.hit\.getactivityhit) data-type=json data="{}" status-code=200
 
 [Script]
-# 响应体脚本重写（剥离首页与个人中心内的广告元素，保留包裹信息）
-cainiao_purge = type=http-response, pattern=^https?:\/\/(cn-acs\.m|guide-acs\.m|trade-acs\.m|e2e-mtop)\.(cainiao|taobao)\.com\/gw\/mtop\.cainiao\.(nbpresentation\.protocol\.homepage|nbpresentation\.homepage\.merge|app\.e2e\.engine), script-path=https://fastly.jsdelivr.net/gh/ReLIFE-1/egern-modules@main/scripts/cainiao.js, requires-body=true, max-size=-1, timeout=60
+# 响应体净化脚本（处理开屏 RTB / 瀑布流 / 首页 / 个人中心 / 发现页 / 取件页 / 消息中心，保留包裹与设置页资源）
+cainiao_purge = type=http-response, pattern=^https?:\/\/(?:netflow-mtop|nbcps-mtop|cn-acs\.m|e2e-mtop|longquan-mtop|guide-acs\.m|trade-acs\.m)\.(?:cainiao|taobao)\.com\/gw\/mtop\.(?:cainiao\.(?:guoguo\.nbnetflow\.ads|adx\.flyad\.getad|nbcps\.presentation\.fetch|app\.e2e\.engine|nbpresentation\.(?:protocol\.homepage|homepage\.merge|pickup\.empty\.page)\.get)|com\.cainiao\.longquan\.place\.getpageresourcecontent|nbfriend\.message\.conversation\.list), script-path=https://cdn.jsdelivr.net/gh/ReLIFE-1/egern-modules@main/scripts/cainiao.js?v=2.0.0, requires-body=true, max-size=-1, timeout=60
 
 [MITM]
-hostname = %APPEND% *.cainiao.com, guide-acs.m.taobao.com, acs4miniapp-inner.m.taobao.com
+hostname = %APPEND% netflow-mtop.cainiao.com, nbcps-mtop.cainiao.com, cn-acs.m.cainiao.com, e2e-mtop.cainiao.com, longquan-mtop.cainiao.com, guide-acs.m.cainiao.com, trade-acs.m.cainiao.com, guide-acs.m.taobao.com, acs4miniapp-inner.m.taobao.com, amdc.m.taobao.com
