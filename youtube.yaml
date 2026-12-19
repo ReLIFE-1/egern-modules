@@ -6,19 +6,86 @@ icon: "https://cdn.jsdelivr.net/gh/sooyaaabo/IconLibrary@main/App/YouTube.png"
 open_url: "https://apps.apple.com/app/id544007664"
 
 compat_arguments:
-  BLOCK_UPLOAD: true
-  BLOCK_IMMERSIVE: true
-  BLOCK_SHORTS: false
-  CAPTION_LANG: "off"
-  LYRIC_LANG: "off"
-  UMP_MODE: "local"
-  DEBUG: false
+  BLOCK_UPLOAD: 'true'
+  BLOCK_IMMERSIVE: 'true'
+  BLOCK_SHORTS: 'false'
+  CAPTION_LANG: 'off'
+  LYRIC_LANG: 'off'
+  UMP_MODE: 'local'
+  DEBUG: 'false'
+
+compat_arguments_schema:
+  BLOCK_UPLOAD:
+    name: 屏蔽上传按钮
+    description: 隐藏 YouTube 底栏的上传入口
+    default_value: 'true'
+    options:
+      - 'true'
+      - 'false'
+  BLOCK_IMMERSIVE:
+    name: 屏蔽选段按钮
+    description: 隐藏 YouTube Music 底栏的选段入口
+    default_value: 'true'
+    options:
+      - 'true'
+      - 'false'
+  BLOCK_SHORTS:
+    name: 屏蔽 Shorts 按钮
+    description: 隐藏 YouTube 底栏的 Shorts 入口
+    default_value: 'false'
+    options:
+      - 'true'
+      - 'false'
+  CAPTION_LANG:
+    name: 字幕翻译语言
+    description: 视频字幕自动翻译目标语言（支持 zh-Hans / zh-Hant / en / ja / ko 等，选 off 关闭）
+    default_value: 'off'
+    options:
+      - 'off'
+      - 'zh-Hans'
+      - 'zh-Hant'
+      - 'en'
+      - 'ja'
+      - 'ko'
+      - 'fr'
+      - 'de'
+      - 'ru'
+      - 'vi'
+  LYRIC_LANG:
+    name: 歌词翻译语言
+    description: YouTube Music 歌词自动翻译目标语言（选 off 关闭）
+    default_value: 'off'
+    options:
+      - 'off'
+      - 'zh-Hans'
+      - 'zh-Hant'
+      - 'en'
+      - 'ja'
+      - 'ko'
+      - 'fr'
+      - 'de'
+      - 'ru'
+      - 'vi'
+  UMP_MODE:
+    name: UMP 解密模式
+    description: local 为本地解密（推荐）；fallback 为轻量回落 v1/player
+    default_value: 'local'
+    options:
+      - 'local'
+      - 'fallback'
+  DEBUG:
+    name: 启用调试模式
+    description: 开启后在 Egern 脚本日志中输出当前生效参数与调试信息
+    default_value: 'false'
+    options:
+      - 'true'
+      - 'false'
 
 compat_arguments_desc: |
   BLOCK_UPLOAD: 是否屏蔽底栏上传按钮（默认 true）
   BLOCK_IMMERSIVE: 是否屏蔽 YouTube Music 选段按钮（默认 true）
   BLOCK_SHORTS: 是否屏蔽底栏 Shorts 按钮（默认 false）
-  CAPTION_LANG: 视频字幕翻译目标语言代码（如 zh-Hans / zh-Hant / en），off 为关闭
+  CAPTION_LANG: 视频字幕翻译目标语言代码（如 zh-Hans / zh-Hant / en），off 为关闭（脚本亦自动兼容 zh-CN / zh-TW）
   LYRIC_LANG: YouTube Music 歌词翻译目标语言代码（如 zh-Hans），off 为关闭
   UMP_MODE: UMP initplayback 模式，local 为本地解密（推荐），fallback 为轻量回落 v1/player
   DEBUG: 是否启用调试日志（默认 false）
@@ -120,12 +187,13 @@ scriptings:
   - http_response:
       name: "[YouTube] 响应体增强与去广告"
       match: '^https?:\/\/youtubei(?:-att)?\.googleapis\.com\/youtubei\/v1\/(browse|next|player|search|reel\/reel_watch_sequence|guide|account\/get_setting|get_watch|log_event|config)(?:\?.*)?$'
-      script_url: "https://cdn.jsdelivr.net/gh/ReLIFE-1/egern-modules@main/scripts/youtube/youtube_response.js?v=1.0.0"
+      script_url: "https://cdn.jsdelivr.net/gh/ReLIFE-1/egern-modules@main/scripts/youtube/youtube_response.js?v=1.1.0"
       body_required: true
       binary_body: true
-      max_body_size: 10485760
+      max_size: -1
       timeout: 60
       env:
+        _compat.$argument: '{"captionLang":"{{{CAPTION_LANG}}}","lyricLang":"{{{LYRIC_LANG}}}","blockUpload":{{{BLOCK_UPLOAD}}},"blockImmersive":{{{BLOCK_IMMERSIVE}}},"blockShorts":{{{BLOCK_SHORTS}}},"debug":{{{DEBUG}}}}'
         BLOCK_UPLOAD: "{{{BLOCK_UPLOAD}}}"
         BLOCK_IMMERSIVE: "{{{BLOCK_IMMERSIVE}}}"
         BLOCK_SHORTS: "{{{BLOCK_SHORTS}}}"
@@ -136,34 +204,37 @@ scriptings:
   - http_response:
       name: "[YouTube] 本地 UMP initplayback 解密净化"
       match: '^https?:\/\/[\w-]+\.googlevideo\.com\/initplayback.+&ack.*'
-      script_url: "https://cdn.jsdelivr.net/gh/ReLIFE-1/egern-modules@main/scripts/youtube/youtube_ump.js?v=1.0.0"
+      script_url: "https://cdn.jsdelivr.net/gh/ReLIFE-1/egern-modules@main/scripts/youtube/youtube_ump.js?v=1.1.0"
       body_required: true
       binary_body: true
-      max_body_size: 10485760
+      max_size: -1
       timeout: 60
       env:
+        _compat.$argument: '{"captionLang":"{{{CAPTION_LANG}}}","debug":{{{DEBUG}}}}'
         CAPTION_LANG: "{{{CAPTION_LANG}}}"
         DEBUG: "{{{DEBUG}}}"
 
   - http_request:
       name: "[YouTube] initplayback 请求校验"
       match: '^https?:\/\/[\w-]+\.googlevideo\.com\/initplayback.+&ack.*'
-      script_url: "https://cdn.jsdelivr.net/gh/ReLIFE-1/egern-modules@main/scripts/youtube/youtube_request.js?v=1.0.0"
+      script_url: "https://cdn.jsdelivr.net/gh/ReLIFE-1/egern-modules@main/scripts/youtube/youtube_request.js?v=1.1.0"
       body_required: true
       binary_body: true
-      max_body_size: 10485760
+      max_size: -1
       timeout: 60
       env:
+        _compat.$argument: '{"umpMode":"{{{UMP_MODE}}}","debug":{{{DEBUG}}}}'
         UMP_MODE: "{{{UMP_MODE}}}"
         DEBUG: "{{{DEBUG}}}"
 
   - http_request:
       name: "[YouTube] log_event 请求头净化"
       match: '^https?:\/\/youtubei(?:-att)?\.googleapis\.com\/youtubei\/v1\/log_event'
-      script_url: "https://cdn.jsdelivr.net/gh/ReLIFE-1/egern-modules@main/scripts/youtube/youtube_request.js?v=1.0.0"
+      script_url: "https://cdn.jsdelivr.net/gh/ReLIFE-1/egern-modules@main/scripts/youtube/youtube_request.js?v=1.1.0"
       body_required: false
       timeout: 60
       env:
+        _compat.$argument: '{"debug":{{{DEBUG}}}}'
         DEBUG: "{{{DEBUG}}}"
 
 mitm:

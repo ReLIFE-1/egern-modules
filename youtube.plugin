@@ -41,17 +41,17 @@ DOMAIN, adservice.google.com, REJECT
 ^https?:\/\/youtubei(?:-att)?\.googleapis\.com\/youtubei\/v1\/player\/ad_break reject-200
 
 [Script]
-# 响应体增强与去广告
-http-response ^https?:\/\/youtubei(?:-att)?\.googleapis\.com\/youtubei\/v1\/(browse|next|player|search|reel\/reel_watch_sequence|guide|account\/get_setting|get_watch|log_event|config)(?:\?.*)?$ script-path=https://cdn.jsdelivr.net/gh/ReLIFE-1/egern-modules@main/scripts/youtube/youtube_response.js?v=1.0.0, requires-body=true, binary-body-mode=true, timeout=60, tag=[YouTube]响应体增强与去广告, argument=[{captionLang},{lyricLang},{blockUpload},{blockImmersive},{blockShorts},{debug}]
+# 响应体增强与去广告（query-string 传参，兼容 Loon/Egern）
+http-response ^https?:\/\/youtubei(?:-att)?\.googleapis\.com\/youtubei\/v1\/(browse|next|player|search|reel\/reel_watch_sequence|guide|account\/get_setting|get_watch|log_event|config)(?:\?.*)?$ script-path=https://cdn.jsdelivr.net/gh/ReLIFE-1/egern-modules@main/scripts/youtube/youtube_response.js?v=1.1.0, requires-body=true, binary-body-mode=true, timeout=60, tag=[YouTube]响应体增强与去广告, argument="captionLang={captionLang}&lyricLang={lyricLang}&blockUpload={blockUpload}&blockImmersive={blockImmersive}&blockShorts={blockShorts}&debug={debug}"
 
 # 本地自托管 UMP initplayback 解密净化
-http-response ^https?:\/\/[\w-]+\.googlevideo\.com\/initplayback.+&ack.* script-path=https://cdn.jsdelivr.net/gh/ReLIFE-1/egern-modules@main/scripts/youtube/youtube_ump.js?v=1.0.0, requires-body=true, binary-body-mode=true, timeout=60, tag=[YouTube]本地UMP解密净化, argument=[{captionLang},{debug}]
+http-response ^https?:\/\/[\w-]+\.googlevideo\.com\/initplayback.+&ack.* script-path=https://cdn.jsdelivr.net/gh/ReLIFE-1/egern-modules@main/scripts/youtube/youtube_ump.js?v=1.1.0, requires-body=true, binary-body-mode=true, timeout=60, tag=[YouTube]本地UMP解密净化, argument="captionLang={captionLang}&debug={debug}"
 
 # initplayback 请求 key 校验与回落控制
-http-request ^https?:\/\/[\w-]+\.googlevideo\.com\/initplayback.+&ack.* script-path=https://cdn.jsdelivr.net/gh/ReLIFE-1/egern-modules@main/scripts/youtube/youtube_request.js?v=1.0.0, requires-body=true, binary-body-mode=true, timeout=60, tag=[YouTube]initplayback请求校验, argument=[{umpMode},{debug}]
+http-request ^https?:\/\/[\w-]+\.googlevideo\.com\/initplayback.+&ack.* script-path=https://cdn.jsdelivr.net/gh/ReLIFE-1/egern-modules@main/scripts/youtube/youtube_request.js?v=1.1.0, requires-body=true, binary-body-mode=true, timeout=60, tag=[YouTube]initplayback请求校验, argument="umpMode={umpMode}&debug={debug}"
 
 # log_event 请求头净化（requires-body=false 避免高频请求缓冲 body）
-http-request ^https?:\/\/youtubei(?:-att)?\.googleapis\.com\/youtubei\/v1\/log_event script-path=https://cdn.jsdelivr.net/gh/ReLIFE-1/egern-modules@main/scripts/youtube/youtube_request.js?v=1.0.0, requires-body=false, timeout=60, tag=[YouTube]log_event请求头净化, argument=[{debug}]
+http-request ^https?:\/\/youtubei(?:-att)?\.googleapis\.com\/youtubei\/v1\/log_event script-path=https://cdn.jsdelivr.net/gh/ReLIFE-1/egern-modules@main/scripts/youtube/youtube_request.js?v=1.1.0, requires-body=false, timeout=60, tag=[YouTube]log_event请求头净化, argument="debug={debug}"
 
 [MITM]
 hostname = *.googlevideo.com, youtubei.googleapis.com, youtubei-att.googleapis.com

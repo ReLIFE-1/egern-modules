@@ -63,12 +63,13 @@
 
 <img src="https://cdn.jsdelivr.net/gh/sooyaaabo/IconLibrary@main/App/YouTube.png" width="48" height="48" alt="YouTube" />
 
-* **模块说明**（`v1.0.0`，移植并优化自 `Maasea/sgmodule`）：去除 YouTube & YouTube Music 开屏/信息流/播放前/中插 (`player/ad_break`)/Shorts 广告，解锁画中画与后台播放，支持视频字幕翻译与 YouTube Music 歌词翻译。
+* **模块说明**（`v1.1.0`，移植并优化自 `Maasea/sgmodule`）：去除 YouTube & YouTube Music 开屏/信息流/播放前/中插 (`player/ad_break`)/Shorts 广告，解锁画中画与后台播放，支持视频字幕翻译与 YouTube Music 歌词翻译。
 * **相比上游的核心优化**：
   * **100% 本地自托管，零第三方 Worker 依赖**：移除上游对 `init-stream.maasea.workers.dev` 的重定向，恢复本地 AES-CTR/HMAC/gzip UMP 解密（`scripts/youtube/youtube_ump.js`），修复自动连播报错（#111）并支持 `compressionAlgorithm`（NONE/GZIP）安全解析。
   * **拦截新版中插广告**：在 `Map Local` / `Rewrite` 层直接拦截 `/youtubei/v1/player/ad_break` 返回合法 0 字节空响应（#110），节省流量与脚本耗时。
   * **补充 `youtubei-att.googleapis.com` 覆盖与 QUIC/HTTP3 防绕过**：阻止相关域名走 QUIC/UDP 443 并剔除 `alt-svc` 响应头，拦截纯 Google 广告域；`MITM` 不含 `*.youtube.com` 避免证书校验异常。
-  * **性能与健壮性修复**：`log_event` 请求脚本改为 `requires-body=0`；保留 Shorts `adClientParams.isAd` 精准判定（#100）；修复空 `User-Agent`/`playabilityStatus`/`captionTracks` 崩溃（#87/#103）；广告缓存升级 `v1.1`（禁止缓存空 `eml` 并限制单表上限 200 条）；恢复 YouTube Music 歌词翻译并支持 Egern 原生 `ctx.env` / `ctx.storage`。
+  * **可配置参数全面适配与翻译修复（`v1.1.0`）**：`.yaml` 原生模块补齐 `compat_arguments_schema` 开关/下拉 UI、`max_size: -1` 与 `env._compat.$argument` 传参桥接；`.sgmodule` 移除逗号空格确保 `#!arguments` 准确注入；`.plugin` 改为 `query-string` 传参；自动将 `zh-CN`/`zh-TW`/`简体中文`/`繁体中文` 归一为 YouTube 标准代码 `zh-Hans`/`zh-Hant`，修复 `tlang` 参数拼接与歌词分段翻译对齐。
+  * **性能与健壮性修复**：`log_event` 请求脚本改为 `requires-body=0`；保留 Shorts `adClientParams.isAd` 精准判定（#100）；修复空 `User-Agent`/`playabilityStatus`/`captionTracks` 崩溃（#87/#103）；广告缓存升级 `v1.1`（禁止缓存空 `eml` 并限制单表上限 200 条）；恢复 YouTube Music 歌词翻译。
 * **可配置参数**：
   * `屏蔽上传按钮` / `BLOCK_UPLOAD`：隐藏底栏上传按钮（默认 `true`）
   * `屏蔽选段按钮` / `BLOCK_IMMERSIVE`：隐藏 YouTube Music 选段按钮（默认 `true`）
