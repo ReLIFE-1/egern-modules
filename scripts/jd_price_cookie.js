@@ -1,37 +1,51 @@
-// 慢慢买 Cookie 获取 & 京东详情通知版比价
-// 深度重构版：完美兼容 Egern / Loon / Surge / Shadowrocket / Quantumult X
-// 具备完整防抖、多源凭证探测、安全持久化与全局异常兜底
-
+/**
+ * 慢慢买 Cookie/设备指纹捕获 & 京东详情通知版比价 v3.0.0
+ * 适用: Egern / Surge / Loon / Quantumult X / Shadowrocket
+ * 仓库: https://github.com/ReLIFE-1/egern-modules
+ */
 (function () {
+  const SECRET_KEY = "3E41D1331F5DDAFCD0A38FE2D52FF66F";
+  const DEFAULT_APPVER = "4.8.3.1";
+  const MMB_UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 16_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 - mmbWebBrowse - ios";
+  const STRIP_CK_KEYS = new Set(["c_ctrl", "methodName", "level", "t", "token"]);
+
   const Storage = {
     get: function (key) {
-      try {
-        if (typeof ctx !== "undefined" && ctx?.storage?.get) {
-          return ctx.storage.get(key);
-        }
-        if (typeof $persistentStore !== "undefined" && $persistentStore.read) {
-          return $persistentStore.read(key);
-        }
-        if (typeof $prefs !== "undefined" && $prefs.valueForKey) {
-          return $prefs.valueForKey(key);
-        }
-      } catch (_) {}
+      const readers = [
+        () => (typeof $persistentStore !== "undefined" && typeof $persistentStore.read === "function" ? $persistentStore.read(key) : null),
+        () => (typeof $prefs !== "undefined" && typeof $prefs.valueForKey === "function" ? $prefs.valueForKey(key) : null),
+        () => (typeof ctx !== "undefined" && ctx?.storage && typeof ctx.storage.get === "function" ? ctx.storage.get(key) : null)
+      ];
+      for (const read of readers) {
+        try {
+          const val = read();
+          if (val !== undefined && val !== null && val !== "") {
+            return val;
+          }
+        } catch (_) {}
+      }
       return null;
     },
     set: function (key, val) {
+      const strVal = String(val);
+      let ok = false;
       try {
-        if (typeof ctx !== "undefined" && ctx?.storage?.set) {
-          ctx.storage.set(key, String(val));
-          return true;
-        }
-        if (typeof $persistentStore !== "undefined" && $persistentStore.write) {
-          return $persistentStore.write(String(val), key);
-        }
-        if (typeof $prefs !== "undefined" && $prefs.setValueForKey) {
-          return $prefs.setValueForKey(String(val), key);
+        if (typeof $persistentStore !== "undefined" && typeof $persistentStore.write === "function") {
+          ok = Boolean($persistentStore.write(strVal, key)) || ok;
         }
       } catch (_) {}
-      return false;
+      try {
+        if (typeof $prefs !== "undefined" && typeof $prefs.setValueForKey === "function") {
+          ok = Boolean($prefs.setValueForKey(strVal, key)) || ok;
+        }
+      } catch (_) {}
+      try {
+        if (typeof ctx !== "undefined" && ctx?.storage && typeof ctx.storage.set === "function") {
+          ctx.storage.set(key, strVal);
+          ok = true;
+        }
+      } catch (_) {}
+      return ok;
     }
   };
 
@@ -39,15 +53,15 @@
     console.log(`[京东比价] ${title} | ${subtitle}: ${body}`);
     try {
       if (typeof $notification !== "undefined" && typeof $notification.post === "function") {
-        $notification.post(title, subtitle, body, opts || {});
+        $notification.post(title, subtitle || "", body || "", opts || {});
         return;
       }
       if (typeof $notify === "function") {
-        $notify(title, subtitle, body, opts || {});
+        $notify(title, subtitle || "", body || "", opts || {});
         return;
       }
       if (typeof ctx !== "undefined" && typeof ctx.notify === "function") {
-        ctx.notify({ title: title, subtitle: subtitle, body: body });
+        ctx.notify({ title, subtitle: subtitle || "", body: body || "" });
         return;
       }
     } catch (e) {
@@ -57,57 +71,78 @@
 
   const HttpClient = {
     post: function (options) {
+      const timeoutMs = options.timeout || 12000;
       return new Promise((resolve, reject) => {
-        const timer = setTimeout(() => reject(new Error("HTTP request timeout")), options.timeout || 10000);
+        let settled = false;
+        const timer = setTimeout(() => {
+          if (!settled) {
+            settled = true;
+            reject(new Error("请求超时"));
+          }
+        }, timeoutMs);
+        const finishOk = (val) => {
+          if (!settled) {
+            settled = true;
+            clearTimeout(timer);
+            resolve(val);
+          }
+        };
+        const finishErr = (err) => {
+          if (!settled) {
+            settled = true;
+            clearTimeout(timer);
+            reject(err);
+          }
+        };
+
         try {
-          if (typeof $httpClient !== "undefined" && $httpClient.post) {
+          if (typeof $httpClient !== "undefined" && typeof $httpClient.post === "function") {
             $httpClient.post(options, (err, resp, body) => {
-              clearTimeout(timer);
-              if (err) reject(err);
-              else resolve({ status: resp?.status || resp?.statusCode, headers: resp?.headers, body });
+              if (err) finishErr(err);
+              else finishOk({ status: resp?.status || resp?.statusCode, headers: resp?.headers, body: body ?? resp?.body ?? "" });
             });
             return;
           }
-          if (typeof $task !== "undefined" && $task.fetch) {
+          if (typeof $task !== "undefined" && typeof $task.fetch === "function") {
             $task.fetch({ ...options, method: "POST" }).then(
-              (resp) => {
-                clearTimeout(timer);
-                resolve({ status: resp.statusCode, headers: resp.headers, body: resp.body });
-              },
-              (err) => {
-                clearTimeout(timer);
-                reject(err);
-              }
+              (resp) => finishOk({ status: resp.statusCode, headers: resp.headers, body: resp.body ?? "" }),
+              (err) => finishErr(err)
             );
             return;
           }
-          clearTimeout(timer);
-          reject(new Error("No supported HTTP client found"));
+          if (typeof ctx !== "undefined" && ctx?.http && typeof ctx.http.post === "function") {
+            Promise.resolve(ctx.http.post(options.url, { headers: options.headers, body: options.body }))
+              .then(async (resp) => {
+                const body = typeof resp.text === "function" ? await resp.text() : (resp.body ?? "");
+                finishOk({ status: resp.status, headers: resp.headers, body });
+              })
+              .catch(finishErr);
+            return;
+          }
+          finishErr(new Error("未找到可用的 HTTP 客户端"));
         } catch (e) {
-          clearTimeout(timer);
-          reject(e);
+          finishErr(e);
         }
       });
     }
   };
 
-  // 纯 JavaScript 标准 MD5 实现
   function md5(string) {
     function rotateLeft(lValue, iShiftBits) {
       return (lValue << iShiftBits) | (lValue >>> (32 - iShiftBits));
     }
     function addUnsigned(lX, lY) {
-      var lX4, lY4, lX8, lY8, lResult;
-      lX8 = lX & 0x80000000;
-      lY8 = lY & 0x80000000;
-      lX4 = lX & 0x40000000;
-      lY4 = lY & 0x40000000;
-      lResult = (lX & 0x3fffffff) + (lY & 0x3fffffff);
+      const lX8 = lX & 0x80000000;
+      const lY8 = lY & 0x80000000;
+      const lX4 = lX & 0x40000000;
+      const lY4 = lY & 0x40000000;
+      const lResult = (lX & 0x3fffffff) + (lY & 0x3fffffff);
       if (lX4 & lY4) return lResult ^ 0x80000000 ^ lX8 ^ lY8;
       if (lX4 | lY4) {
         if (lResult & 0x40000000) return lResult ^ 0xc0000000 ^ lX8 ^ lY8;
-        else return lResult ^ 0x40000000 ^ lX8 ^ lY8;
-      } else return lResult ^ lX8 ^ lY8;
+        return lResult ^ 0x40000000 ^ lX8 ^ lY8;
+      }
+      return lResult ^ lX8 ^ lY8;
     }
     function F(x, y, z) { return (x & y) | (~x & z); }
     function G(x, y, z) { return (x & z) | (y & ~z); }
@@ -130,64 +165,47 @@
       return addUnsigned(rotateLeft(a, s), b);
     }
     function convertToWordArray(str) {
-      var lWordCount;
-      var lMessageLength = str.length;
-      var lNumberOfWords_temp1 = lMessageLength + 8;
-      var lNumberOfWords_temp2 = (lNumberOfWords_temp1 - (lNumberOfWords_temp1 % 64)) / 64;
-      var lNumberOfWords = (lNumberOfWords_temp2 + 1) * 16;
-      var lWordArray = Array(lNumberOfWords - 1);
-      var lBytePosition = 0;
-      var lByteCount = 0;
+      const lMessageLength = str.length;
+      const lNumberOfWordsTemp1 = lMessageLength + 8;
+      const lNumberOfWordsTemp2 = (lNumberOfWordsTemp1 - (lNumberOfWordsTemp1 % 64)) / 64;
+      const lNumberOfWords = (lNumberOfWordsTemp2 + 1) * 16;
+      const lWordArray = Array(lNumberOfWords - 1);
+      let lByteCount = 0;
       while (lByteCount < lMessageLength) {
-        lWordCount = (lByteCount - (lByteCount % 4)) / 4;
-        lBytePosition = (lByteCount % 4) * 8;
+        const lWordCount = (lByteCount - (lByteCount % 4)) / 4;
+        const lBytePosition = (lByteCount % 4) * 8;
         lWordArray[lWordCount] = lWordArray[lWordCount] | (str.charCodeAt(lByteCount) << lBytePosition);
         lByteCount++;
       }
-      lWordCount = (lByteCount - (lByteCount % 4)) / 4;
-      lBytePosition = (lByteCount % 4) * 8;
+      const lWordCount = (lByteCount - (lByteCount % 4)) / 4;
+      const lBytePosition = (lByteCount % 4) * 8;
       lWordArray[lWordCount] = lWordArray[lWordCount] | (0x80 << lBytePosition);
       lWordArray[lNumberOfWords - 2] = lMessageLength << 3;
       lWordArray[lNumberOfWords - 1] = lMessageLength >>> 29;
       return lWordArray;
     }
     function wordToHex(lValue) {
-      var WordToHexValue = "", WordToHexValue_temp = "", lByte, lCount;
-      for (lCount = 0; lCount <= 3; lCount++) {
-        lByte = (lValue >>> (lCount * 8)) & 255;
-        WordToHexValue_temp = "0" + lByte.toString(16);
-        WordToHexValue = WordToHexValue + WordToHexValue_temp.substr(WordToHexValue_temp.length - 2, 2);
+      let result = "";
+      for (let lCount = 0; lCount <= 3; lCount++) {
+        const lByte = (lValue >>> (lCount * 8)) & 255;
+        const temp = "0" + lByte.toString(16);
+        result += temp.substr(temp.length - 2, 2);
       }
-      return WordToHexValue;
+      return result;
     }
     function utf8Encode(str) {
-      str = str.replace(/\r\n/g, "\n");
-      var utftext = "";
-      for (var n = 0; n < str.length; n++) {
-        var c = str.charCodeAt(n);
-        if (c < 128) utftext += String.fromCharCode(c);
-        else if (c > 127 && c < 2048) {
-          utftext += String.fromCharCode((c >> 6) | 192);
-          utftext += String.fromCharCode((c & 63) | 128);
-        } else {
-          utftext += String.fromCharCode((c >> 12) | 224);
-          utftext += String.fromCharCode(((c >> 6) & 63) | 128);
-          utftext += String.fromCharCode((c & 63) | 128);
-        }
-      }
-      return utftext;
+      return unescape(encodeURIComponent(String(str).replace(/\r\n/g, "\n")));
     }
-    var x = Array();
-    var k, AA, BB, CC, DD, a, b, c, d;
-    var S11 = 7, S12 = 12, S13 = 17, S14 = 22;
-    var S21 = 5, S22 = 9, S23 = 14, S24 = 20;
-    var S31 = 4, S32 = 11, S33 = 16, S34 = 23;
-    var S41 = 6, S42 = 10, S43 = 15, S44 = 21;
-    str = utf8Encode(string);
-    x = convertToWordArray(str);
-    a = 0x67452301; b = 0xefcdab89; c = 0x98badcfe; d = 0x10325476;
-    for (k = 0; k < x.length; k += 16) {
-      AA = a; BB = b; CC = c; DD = d;
+
+    const S11 = 7, S12 = 12, S13 = 17, S14 = 22;
+    const S21 = 5, S22 = 9, S23 = 14, S24 = 20;
+    const S31 = 4, S32 = 11, S33 = 16, S34 = 23;
+    const S41 = 6, S42 = 10, S43 = 15, S44 = 21;
+    const x = convertToWordArray(utf8Encode(string));
+    let a = 0x67452301, b = 0xefcdab89, c = 0x98badcfe, d = 0x10325476;
+
+    for (let k = 0; k < x.length; k += 16) {
+      const AA = a, BB = b, CC = c, DD = d;
       a = FF(a, b, c, d, x[k + 0], S11, 0xd76aa478);
       d = FF(d, a, b, c, x[k + 1], S12, 0xe8c7b756);
       c = FF(c, d, a, b, x[k + 2], S13, 0x242070db);
@@ -260,9 +278,30 @@
     return (wordToHex(a) + wordToHex(b) + wordToHex(c) + wordToHex(d)).toLowerCase();
   }
 
+  function parseQueryString(str) {
+    const obj = {};
+    if (!str || typeof str !== "string") return obj;
+    for (const pair of str.split("&")) {
+      if (!pair) continue;
+      const idx = pair.indexOf("=");
+      if (idx === -1) continue;
+      const rawK = pair.slice(0, idx);
+      const rawV = pair.slice(idx + 1);
+      try {
+        obj[decodeURIComponent(rawK)] = decodeURIComponent(rawV.replace(/\+/g, " "));
+      } catch (_) {
+        obj[rawK] = rawV;
+      }
+    }
+    return obj;
+  }
+
   function jsonToCustomString(jsonObject) {
     return Object.keys(jsonObject)
-      .filter((key) => jsonObject[key] !== "" && key.toLowerCase() !== "token")
+      .filter((key) => {
+        const v = jsonObject[key];
+        return v !== "" && v !== undefined && v !== null && key.toLowerCase() !== "token";
+      })
       .sort()
       .map((key) => `${key.toUpperCase()}${String(jsonObject[key]).toUpperCase()}`)
       .join("");
@@ -270,111 +309,315 @@
 
   function jsonToQueryString(jsonObject) {
     return Object.keys(jsonObject)
-      .map((key) => `${encodeURIComponent(key)}=${encodeURIComponent(jsonObject[key])}`)
+      .filter((key) => jsonObject[key] !== undefined && jsonObject[key] !== null)
+      .map((key) => `${encodeURIComponent(key)}=${encodeURIComponent(String(jsonObject[key]))}`)
       .join("&");
   }
 
-  // 提取设备 ID（从 Body / URL / Header 多重兜底）
+  function countFormFields(str) {
+    const parsed = parseQueryString(str);
+    return Object.keys(parsed).length;
+  }
+
+  function getAuthParams() {
+    const savedVal = Storage.get("manmanbuy_val");
+    const savedDevId = Storage.get("慢慢买CK");
+    const savedLegacy = Storage.get("mmb_ck");
+
+    let base = {};
+    if (savedVal && typeof savedVal === "string" && savedVal.includes("=")) {
+      base = parseQueryString(savedVal);
+      for (const k of Object.keys(base)) {
+        if (STRIP_CK_KEYS.has(k)) delete base[k];
+      }
+    }
+    const devId = base.c_mmbDevId || base.c_mmbdevid || savedDevId || parseQueryString(savedLegacy || "").c_mmbDevId || "";
+    if (!devId) return null;
+    if (!base.c_mmbDevId) base.c_mmbDevId = devId;
+    if (!base.c_appver) base.c_appver = DEFAULT_APPVER;
+    return base;
+  }
+
+  function isMmbOk(res) {
+    return Boolean(res && (res.ok === 1 || res.code === 2000 || res.code === 6001));
+  }
+
   function extractDevId(urlStr, bodyStr, headersObj) {
     let devId = null;
-
-    // 1. 从 Body 中提取
     if (bodyStr && typeof bodyStr === "string") {
-      try {
-        const params = new URLSearchParams(bodyStr);
-        devId = params.get("c_mmbDevId") || params.get("c_mmbdevid");
-      } catch (_) {}
-
+      const params = parseQueryString(bodyStr);
+      devId = params.c_mmbDevId || params.c_mmbdevid || null;
       if (!devId) {
         const m = /c_mmbdevid=([^&"\s]+)/i.exec(bodyStr);
-        if (m) devId = m[1];
+        if (m) devId = decodeURIComponent(m[1]);
       }
-
       if (!devId) {
         try {
           const json = JSON.parse(bodyStr);
-          devId = json?.c_mmbDevId || json?.c_mmbdevid || json?.devId || json?.deviceId;
+          devId = json?.c_mmbDevId || json?.c_mmbdevid || json?.devId || json?.deviceId || null;
         } catch (_) {}
       }
     }
-
-    // 2. 从 URL 中提取
     if (!devId && urlStr) {
-      try {
-        const m = /[?&]c_mmbdevid=([^&"\s]+)/i.exec(urlStr);
-        if (m) devId = m[1];
-      } catch (_) {}
+      const m = /[?&]c_mmbdevid=([^&"\s]+)/i.exec(urlStr);
+      if (m) devId = decodeURIComponent(m[1]);
     }
-
-    // 3. 从 Headers 中提取
     if (!devId && headersObj && typeof headersObj === "object") {
-      for (const [k, v] of Object.entries(headersObj)) {
-        if (typeof v === "string" && /c_mmbdevid/i.test(v)) {
+      for (const v of Object.values(headersObj)) {
+        if (typeof v === "string" && /c_mmbdevid=/i.test(v)) {
           const m = /c_mmbdevid=([^;&\s]+)/i.exec(v);
-          if (m) { devId = m[1]?.trim(); break; }
+          if (m) {
+            devId = decodeURIComponent(m[1].trim());
+            break;
+          }
         }
       }
     }
-
     return devId ? String(devId).trim() : null;
   }
 
-  // 主流程处理
+  function mmbOpenUrl(productId) {
+    const jdUrl = encodeURIComponent(`https://item.jd.com/${productId}.html`);
+    return `manmanbuy://?type=func&value=MainUtils.openWin(%7Bname%3A'TrendDetailScene',navi%3Anavigation%2CpageParam%3A%7BsearchKey%3A'${jdUrl}'%2CsceneFrom%3A'mmbwx'%7D%7D)`;
+  }
+
+  function toToday() {
+    const d = new Date(Date.now() - new Date().getTimezoneOffset() * 60000);
+    return d.toISOString().split("T")[0];
+  }
+
+  function formatPriceList(list) {
+    const exclude = /历史最高|常购价/;
+    const nameMap = {
+      "双11价格": "双十一价",
+      "618价格": "六一八价",
+      "30天最低价": "30天最低",
+      "60天最低价": "60天最低",
+      "180天最低价": "180天最低"
+    };
+    const rows = (list || []).filter((i) => {
+      const name = i?.Name || i?.ShowName || "";
+      return name && !exclude.test(name) && i?.Price && i.Price !== "-";
+    });
+    return rows.map((i) => {
+      const rawName = i.Name || i.ShowName || "";
+      const name = nameMap[rawName] || rawName;
+      const date = rawName === "当前到手价" ? toToday() : (i.Date || "-");
+      const price = i.Price || "-";
+      const diff = i.Difference && i.Difference !== "-" ? ` ${i.Difference}` : "";
+      return `${name}  ${price}  ${date}${diff}`;
+    }).join("\n");
+  }
+
+  async function sendMmb(auth, payload, apiUrl) {
+    const reqObj = {
+      ...auth,
+      ...payload,
+      t: Date.now().toString()
+    };
+    delete reqObj.token;
+    reqObj.token = md5(encodeURIComponent(SECRET_KEY + jsonToCustomString(reqObj) + SECRET_KEY)).toUpperCase();
+
+    const res = await HttpClient.post({
+      url: apiUrl,
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded;charset=utf-8",
+        "User-Agent": MMB_UA
+      },
+      body: jsonToQueryString(reqObj)
+    });
+    return JSON.parse(res.body || "{}");
+  }
+
+  async function fetchBasicInfo(auth, jdUrl) {
+    const v1 = await sendMmb(auth, {
+      methodName: "getHistoryInfoJava",
+      searchKey: jdUrl,
+      c_ctrl: "Tabs"
+    }, "https://apapia-history-weblogic.manmanbuy.com/basic/getItemBasicInfo");
+    if (isMmbOk(v1) && v1.result?.spbh) {
+      return v1;
+    }
+
+    const parsed = await sendMmb(auth, {
+      methodName: "commonMethod",
+      searchKey: jdUrl,
+      scene: "TrendHomeUnInput",
+      c_ctrl: "Tabs"
+    }, "https://apapia-common.manmanbuy.com/SiteCommand/parse");
+    const link = parsed?.result?.link || jdUrl;
+    const stteId = parsed?.result?.stteId;
+    if (stteId) {
+      const v2 = await sendMmb(auth, {
+        methodName: "getHistoryInfoJava",
+        searchKey: link,
+        stteId,
+        c_ctrl: "Tabs"
+      }, "https://apapia-history-weblogic.manmanbuy.com/basic/v2/getItemBasicInfo");
+      if (isMmbOk(v2) && v2.result?.spbh) {
+        return v2;
+      }
+      return v2;
+    }
+    return v1;
+  }
+
+  async function queryByThreeStep(auth, productId) {
+    const jdUrl = `https://item.jd.com/${productId}.html`;
+    const basic = await fetchBasicInfo(auth, jdUrl);
+    if (!isMmbOk(basic) || !basic.result?.spbh) {
+      throw new Error(basic?.msg || "获取商品编号失败");
+    }
+    const spbh = basic.result.spbh;
+    const itemUrl = basic.result.url || jdUrl;
+
+    const trend = await sendMmb(auth, {
+      methodName: "getHistoryTrend2021",
+      url: itemUrl,
+      spbh,
+      c_ctrl: "TrendDetailScene",
+      callPos: "trend_detail",
+      currentScene: "TrendDetailRecent",
+      eventName: "查询商品历史价格",
+      pagecFrom: "TrendHomeUnInput",
+      chartStyleTest: "testA"
+    }, "https://apapia-history-weblogic.manmanbuy.com/history/v2/getHistoryTrend");
+    if (!isMmbOk(trend)) {
+      throw new Error(trend?.msg || "获取价格趋势失败");
+    }
+    const jiagequshiyh = trend?.result?.trend || "";
+    const remark = await sendMmb(auth, {
+      methodName: "priceRemarkJava",
+      jiagequshiyh,
+      c_ctrl: "TrendDetailScene"
+    }, "https://apapia-history-weblogic.manmanbuy.com/history/priceRemark");
+    if (!isMmbOk(remark) || !Array.isArray(remark?.remark?.ListPriceDetail)) {
+      throw new Error(remark?.msg || "获取价格明细失败");
+    }
+    return {
+      title: basic.result?.title || trend.result?.title || "京东历史价格比价",
+      list: remark.remark.ListPriceDetail,
+      tip: remark.remark?.Tip || ""
+    };
+  }
+
+  async function queryByShareFallback(auth, productId) {
+    const jdUrl = `https://item.jd.com/${productId}.html`;
+    const shareRes = await sendMmb(auth, {
+      methodName: "trendJava",
+      spbh: `1|${productId}`,
+      url: jdUrl
+    }, "https://apapia-history-weblogic.manmanbuy.com/app/share");
+    if (!isMmbOk(shareRes) || !shareRes.data) {
+      throw new Error(shareRes?.msg || "获取分享链接失败");
+    }
+    const qIdx = shareRes.data.indexOf("?");
+    const params = parseQueryString(qIdx >= 0 ? shareRes.data.slice(qIdx + 1) : "");
+    const fields = {
+      shareId: params.shareId || "",
+      sign: params.sign || "",
+      spbh: params.spbh || `1|${productId}`,
+      url: params.url || jdUrl
+    };
+    const boundary = "----WebKitFormBoundary" + Math.random().toString(36).slice(2);
+    let multipartBody = "";
+    for (const [k, v] of Object.entries(fields)) {
+      multipartBody += `--${boundary}\r\nContent-Disposition: form-data; name="${k}"\r\n\r\n${v}\r\n`;
+    }
+    multipartBody += `--${boundary}--\r\n`;
+
+    const trendRes = await HttpClient.post({
+      url: "https://apapia-history-weblogic.manmanbuy.com/h5/share/trendData",
+      headers: {
+        "Content-Type": `multipart/form-data; boundary=${boundary}`,
+        "User-Agent": MMB_UA
+      },
+      body: multipartBody
+    });
+    const trendData = JSON.parse(trendRes.body || "{}");
+    if (!isMmbOk(trendData) || !trendData.result) {
+      throw new Error(trendData?.msg || "获取趋势数据失败");
+    }
+    const r = trendData.result;
+    return {
+      title: r?.trendData?.title || "京东历史价格比价",
+      list: r?.priceRemark?.ListPriceDetail || [],
+      tip: r?.priceRemark?.Tip || "",
+      lowestPrice: r?.priceRemark?.lowestPrice ?? r?.priceRemark?.LowestPrice ?? null,
+      lowestDate: r?.priceRemark?.lowestDate ? String(r.priceRemark.lowestDate).slice(0, 10) : "",
+      currentPrice: r?.trendData?.currentPrice ?? null
+    };
+  }
+
+  function done(result) {
+    if (typeof $done === "function") {
+      $done(result);
+    }
+  }
+
   const req = typeof $request !== "undefined" ? $request : (typeof ctx !== "undefined" && ctx?.request ? ctx.request : null);
   if (!req || !req.url) {
-    if (typeof $done === "function") $done({});
+    done({});
     return;
   }
 
   const url = req.url;
-  const body = req.body || "";
+  const body = typeof req.body === "string" ? req.body : "";
   const headers = req.headers || {};
 
   // ================= 1. 慢慢买 请求拦截与凭证捕获 =================
   if (url.includes("manmanbuy.com")) {
     try {
-      // 过滤静态资源文件，免除不必要拦截
       if (/\.(?:png|jpg|jpeg|gif|webp|svg|css|ico|woff|woff2|js)(\?.*)?$/i.test(url)) {
+        done({});
         return;
       }
 
       const devId = extractDevId(url, body, headers);
-      const savedCK = Storage.get("慢慢买CK");
+      const isMenuEndpoint = url.includes("/baoliao/center/menu");
       const now = Date.now();
 
       if (devId) {
-        // 成功提取到 devId
+        const prevDevId = Storage.get("慢慢买CK");
+        const prevVal = Storage.get("manmanbuy_val") || "";
+        const prevFieldCount = countFormFields(prevVal);
+        const newFieldCount = body && /c_mmbDevId/i.test(body) ? countFormFields(body) : 0;
+
         Storage.set("慢慢买CK", devId);
-        const fullPayload = (typeof body === "string" && /c_mmbDevId/i.test(body)) ? body : `c_mmbDevId=${devId}`;
-        Storage.set("manmanbuy_val", fullPayload);
         Storage.set("mmb_ck", `c_mmbDevId=${devId}`);
 
-        const lastSuccessNotify = parseInt(Storage.get("MMB_LAST_SUCCESS_TIME") || "0", 10);
-        if (devId !== savedCK || (now - lastSuccessNotify > 5000)) {
+        let savedFieldCount = prevFieldCount;
+        // 仅当新请求是完整表单参数（>=5 字段）或当前尚无完整指纹时覆盖，避免短请求冲掉设备指纹
+        if (newFieldCount >= 5 || (newFieldCount > 0 && prevFieldCount < 5) || !prevVal) {
+          const payloadToSave = newFieldCount > 0 ? body : `c_mmbDevId=${devId}`;
+          Storage.set("manmanbuy_val", payloadToSave);
+          savedFieldCount = countFormFields(payloadToSave);
+        }
+
+        const lastSuccess = parseInt(Storage.get("MMB_LAST_SUCCESS_TIME") || "0", 10);
+        if (devId !== prevDevId || isMenuEndpoint || now - lastSuccess > 5000) {
           Storage.set("MMB_LAST_SUCCESS_TIME", String(now));
           Notify(
             "🎉 慢慢买：获取CK成功",
-            `设备ID: ${devId}`,
-            "凭证已成功捕获并保存！现在可以返回京东 App 查看商品历史价格走势。"
+            `设备ID: ${devId}（已捕获 ${savedFieldCount} 项参数）`,
+            "凭证与设备指纹已保存！现在可返回京东 App 查看历史价格。"
           );
         }
-      } else {
-        // 未捕获到 devId 时的友好提示（5 秒防抖，每次测试都可见反馈）
-        const lastNotify = parseInt(Storage.get("MMB_START_NOTIFY_TIME") || "0", 10);
-        if (now - lastNotify > 5000) {
-          Storage.set("MMB_START_NOTIFY_TIME", String(now));
-          const pathName = url.split("?")[0].replace(/https?:\/\/[^\/]+/, "");
+      } else if (isMenuEndpoint) {
+        const lastFail = parseInt(Storage.get("MMB_FAIL_NOTIFY_TIME") || "0", 10);
+        if (now - lastFail > 5000) {
+          Storage.set("MMB_FAIL_NOTIFY_TIME", String(now));
           Notify(
-            "🔔 慢慢买：已拦截请求",
-            "正在监听凭证...",
-            `已成功拦截到请求 (${pathName})\n请在慢慢买 App 内点击底栏最右侧【我的】完成凭证捕获！`
+            "⚠️ 慢慢买：未提取到凭证",
+            "请求体中缺少 c_mmbDevId",
+            "请确认已开启 requires-body=true，并在慢慢买 App 内重新点击【我的】。"
           );
         }
       }
     } catch (e) {
       console.log(`[慢慢买捕获异常] ${e}`);
     } finally {
-      if (typeof $done === "function") $done({});
+      done({});
     }
     return;
   }
@@ -383,92 +626,59 @@
   const jdMatch = url.match(/product\/graphext\/(\d+)\.html/);
   if (jdMatch) {
     (async () => {
+      const productId = jdMatch[1];
       try {
-        const productId = jdMatch[1];
-        const savedDevId = Storage.get("慢慢买CK");
-        const savedVal = Storage.get("manmanbuy_val");
-
-        if (!savedDevId && !savedVal) {
-          Notify("京东比价提示", "未获取到慢慢买凭证", "请先打开【慢慢买】App 点击底栏【我的】获取比价凭证后再试。");
-          if (typeof $done === "function") $done({});
+        const auth = getAuthParams();
+        if (!auth) {
+          Notify(
+            "京东比价提示",
+            "未获取到慢慢买凭证",
+            "请先打开【慢慢买】App 点击底栏【我的】，收到获取CK成功通知后再试。",
+            { "open-url": "manmanbuy://" }
+          );
           return;
         }
 
-        const devId = savedDevId || (new URLSearchParams(savedVal).get("c_mmbDevId"));
-        const SECRET_KEY = "3E41D1331F5DDAFCD0A38FE2D52FF66F";
+        let result;
+        try {
+          result = await queryByThreeStep(auth, productId);
+        } catch (err1) {
+          console.log(`[三步接口失败，尝试 share 回退] ${err1}`);
+          result = await queryByShareFallback(auth, productId);
+        }
 
-        const shareBody = {
-          methodName: "trendJava",
-          spbh: `1|${productId}`,
-          url: `https://item.jd.com/${productId}.html`,
-          t: Date.now().toString(),
-          c_appver: "4.8.3.1",
-          c_mmbDevId: devId
-        };
-
-        shareBody.token = md5(
-          encodeURIComponent(SECRET_KEY + jsonToCustomString(shareBody) + SECRET_KEY)
-        ).toUpperCase();
-
-        const reqShare = {
-          url: "https://apapia-history-weblogic.manmanbuy.com/app/share",
-          headers: {
-            "Content-Type": "application/x-www-form-urlencoded; charset=utf-8",
-            "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 15_6_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 - mmbWebBrowse - ios"
-          },
-          body: jsonToQueryString(shareBody)
-        };
-
-        const res = await HttpClient.post(reqShare);
-        const data = JSON.parse(res.body || "{}");
-
-        if (data.code === 2000 && data.data) {
-          const params = new URL(data.data).searchParams;
-          const trendFields = {
-            shareId: params.get("shareId"),
-            sign: params.get("sign"),
-            spbh: params.get("spbh"),
-            url: params.get("url")
-          };
-
-          const boundary = "----WebKitFormBoundary" + Math.random().toString(36).substring(2);
-          let multipartBody = "";
-          for (const [k, v] of Object.entries(trendFields)) {
-            multipartBody += `--${boundary}\r\nContent-Disposition: form-data; name="${k}"\r\n\r\n${v}\r\n`;
-          }
-          multipartBody += `--${boundary}--\r\n`;
-
-          const trendRes = await HttpClient.post({
-            url: "https://apapia-history-weblogic.manmanbuy.com/h5/share/trendData",
-            headers: {
-              "Content-Type": `multipart/form-data; boundary=${boundary}`
-            },
-            body: multipartBody
-          });
-
-          const trendData = JSON.parse(trendRes.body || "{}");
-          if (trendData.ok === 1 && trendData.result) {
-            const resData = trendData.result;
-            const title = resData?.trendData?.title || "京东历史价格比价";
-            const tip = resData?.priceRemark?.Tip || "";
-            const currentPrice = resData?.trendData?.currentPrice || "-";
-            const lowestPrice = resData?.priceRemark?.LowestPrice || "-";
-            Notify(
-              title,
-              `当前: ¥${currentPrice} | 历史最低: ¥${lowestPrice}`,
-              tip ? `${tip} (仅供参考)` : "价格走势查询完成"
-            );
+        const detail = formatPriceList(result.list);
+        let subtitle = "历史价格查询完成";
+        if (result.lowestPrice !== undefined && result.lowestPrice !== null) {
+          const datePart = result.lowestDate ? `(${result.lowestDate})` : "";
+          subtitle = `历史最低: ¥${result.lowestPrice}${datePart}`;
+        } else {
+          const lowItem = (result.list || []).find((i) => (i?.Name || i?.ShowName) === "历史最低价");
+          if (lowItem?.Price) {
+            subtitle = `历史最低: ${lowItem.Price}${lowItem.Date ? `(${lowItem.Date})` : ""}`;
           }
         }
+        const tipText = result.tip ? `\n${result.tip}（仅供参考）` : "";
+        Notify(
+          result.title || "京东历史价格比价",
+          subtitle,
+          (detail || "暂无明细数据") + tipText,
+          { "open-url": mmbOpenUrl(productId) }
+        );
       } catch (err) {
         console.log(`[京东比价通知版异常] ${err}`);
+        Notify(
+          "京东比价失败",
+          "点击打开慢慢买查看",
+          String(err?.message || err || "未知错误"),
+          { "open-url": mmbOpenUrl(productId) }
+        );
       } finally {
-        if (typeof $done === "function") $done({});
+        done({});
       }
     })();
     return;
   }
 
-  // 兜底返回
-  if (typeof $done === "function") $done({});
+  done({});
 })();

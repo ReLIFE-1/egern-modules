@@ -1,12 +1,26 @@
 #!name=京东App去广告与比价
-#!desc=过滤京东开屏与信息流广告，支持商品历史价格查询（表格图/折线图/通知）。首次使用请先打开【慢慢买App-我的】提示获取CK成功后即可比价。此模块仅支持京东标准模式。
+#!desc=过滤京东开屏、首页、订单、物流、个人中心广告及内置 HTTPDNS/QUIC 绕过，支持历史价格查询（默认详情表格图，可切换折线图/通知版/标题嵌入版）。首次使用请先打开【慢慢买App-我的】，提示获取CK成功后即可比价。此模块仅支持京东标准模式。
 #!author=ReLIFE-1
 #!icon=https://cdn.jsdelivr.net/gh/sooyaaabo/IconLibrary@main/App/JingDong.png
 #!category=去广告
 #!system=iOS
+#!date=2026-12-19
 
 [Rule]
-URL-REGEX,^http:\/\/\w{32}\.jddebug\.com\/diagnose\?,REJECT
+# 1. 禁止京东与慢慢买走 QUIC / UDP 443，强制回落标准 TCP HTTPS 以确保 MITM 解密生效
+AND,((DOMAIN-SUFFIX,jd.com),(PROTOCOL,QUIC)),REJECT
+AND,((DOMAIN-SUFFIX,jd.com),(PROTOCOL,UDP),(DEST-PORT,443)),REJECT
+AND,((DOMAIN-SUFFIX,manmanbuy.com),(PROTOCOL,QUIC)),REJECT
+AND,((DOMAIN-SUFFIX,manmanbuy.com),(PROTOCOL,UDP),(DEST-PORT,443)),REJECT
+
+# 2. 拦截京东内置 HTTPDNS 与直连 VIP IP（防止绕过 MITM）
+DOMAIN,dns.jd.com,REJECT
+IP-CIDR,101.124.19.122/32,REJECT,no-resolve
+IP-CIDR,43.160.156.164/32,REJECT,no-resolve
+IP-CIDR,61.170.65.165/32,REJECT,no-resolve
+IP-CIDR6,2402:db40:5100:1011::5/128,REJECT,no-resolve
+
+# 3. 拦截公共 HTTPDNS / DoH
 DOMAIN,httpdns.alicdn.com,REJECT
 DOMAIN,httpdns-sdk.alicdn.com,REJECT
 DOMAIN,httpdns.push.qq.com,REJECT
@@ -14,36 +28,78 @@ DOMAIN,httpdns.dlied1.qq.com,REJECT
 DOMAIN,httpdns.baidubce.com,REJECT
 DOMAIN,dns.alidns.com,REJECT
 DOMAIN,doh.pub,REJECT
-IP-CIDR,203.107.1.1/24,REJECT,no-resolve
+IP-CIDR,203.107.1.0/24,REJECT,no-resolve
 IP-CIDR,119.29.29.29/32,REJECT,no-resolve
 
+# 4. 拦截京东广告、追踪与诊断域名
+URL-REGEX,^http:\/\/\w{32}\.jddebug\.com\/diagnose\?,REJECT
+DOMAIN,dsp-x.jd.com,REJECT
+DOMAIN,bdsp.x.jd.com,REJECT
+DOMAIN,janapi.jd.com,REJECT
+DOMAIN,jdqd.jd.com,REJECT
+DOMAIN,xlog.jd.com,REJECT
+DOMAIN,ex.m.jd.com,REJECT
+DOMAIN,mars.jd.com,REJECT
+DOMAIN,perf.m.jd.com,REJECT
+DOMAIN,mllog.jd.com,REJECT
+DOMAIN,waapdg.jd.com,REJECT
+DOMAIN,dgstatic.jd.com,REJECT
+DOMAIN,sdkfp.jd.com,REJECT
+DOMAIN,second-floor-pro.pf.jd.com,REJECT
+DOMAIN,im-x.jd.com,REJECT
+DOMAIN,discover.300hu.com,REJECT
+DOMAIN-SUFFIX,jzt.jd.com,REJECT
+DOMAIN-SUFFIX,img-x.jd.com,REJECT
+DOMAIN-SUFFIX,du.jd.com,REJECT
+DOMAIN-SUFFIX,c-nfa.jd.com,REJECT
+DOMAIN-SUFFIX,cm.jd.com,REJECT
+DOMAIN-KEYWORD,kepler.jd.com,REJECT
+DOMAIN-KEYWORD,keplerapi.jd.com,REJECT
+DOMAIN-KEYWORD,mapi.m.jd.com,REJECT
+
+[Header Rewrite]
+# 移除 alt-svc 响应头，防止 HTTPS 握手后升级为 HTTP/3 (QUIC)
+http-response ^https?:\/\/(?:beta-)?api\.m\.jd\.com\/ header-del alt-svc
+http-response ^https?:\/\/(?:lite-)?in\.m\.jd\.com\/ header-del alt-svc
+http-response ^https?:\/\/apapia-sqk-weblogic\.manmanbuy\.com\/ header-del alt-svc
+
 [URL Rewrite]
-^https?:\/\/m\.360buyimg\.com\/mobilecms\/s1125x2436_jfs - reject-200
-^https?:\/\/api\.m\.jd\.com\/\?loginType=11 - reject-dict
-^https?:\/\/api\.m\.jd\.com\/client\.action\?functionId=getWidgetV1052 - reject
-^https:\/\/api\.m\.jd\.com\/client\.action\?functionId=(?:cartCouponRecommendGoods|intelligentRecommendSku|obtainGrowingInfo|recommendShop|searchBoxWord|stationPullService|uniformRecommend) - reject-dict
+# 屏蔽强制更新、诊断与开屏静态广告资源
+^http:\/\/\w{32}\.jddebug\.com\/diagnose\? - reject
+^https?:\/\/api\.m\.jd\.com\/openUpgrade - reject
+^https?:\/\/api\.m\.jd\.com\/api\/appPublishUpgrade - reject
+^https?:\/\/storage\.360buyimg\.com\/app\.m\.jd\.com\/lottie - reject
+^https?:\/\/storage\.360buyimg\.com\/dynamicConfig\/binary - reject
+^https?:\/\/storage\.360buyimg\.com\/occupy-home\/ - reject
+^https?:\/\/storage\.360buyimg\.com\/xview - reject
+^https?:\/\/storage\.360buyimg\.com\/appcartsoa\/client\/cart_egg_entry - reject
+
+[Map Local]
+# 开屏图与广告位返回空响应
+^https?:\/\/m\.360buyimg\.com\/mobilecms\/s1125x2436_jfs data-type=text data="" status-code=200
+^https?:\/\/(?:bdsp-x|dsp-x)\.jd\.com\/adx\/ data-type=text data="" status-code=200
+^https?:\/\/api\.m\.jd\.com\/\?loginType=11 data-type=json data="{}" status-code=200
+^https?:\/\/api\.m\.jd\.com\/client\.action\?(?:[^#]*&)?functionId=(?:cartCouponRecommendGoods|intelligentRecommendSku|obtainGrowingInfo|recommendShop|searchBoxWord|stationPullService|uniformRecommend\d*|getWidgetV1052|xview2Config|jdDiscoveryRedPoint|queryMaterialAdverts|apollo_style|jdaPreDownload) data-type=json data="{}" status-code=200
 
 [Script]
-# 京东去广告
-jd_clean = type=http-response, pattern=^https?:\/\/api\.m\.jd\.com\/client\.action\?functionId=(?:deliverLayer|getTabHomeInfo|myOrderInfo|orderTrackBusiness|personinfoBusiness|start|welcomeHome|basicConfig|cart|lite_advertising), script-path=https://cdn.jsdelivr.net/gh/ReLIFE-1/egern-modules@main/scripts/jingdong.js?v=2.2.0, requires-body=true, max-size=-1, timeout=60
+# 京东去广告（含开屏/首页/订单/物流/个人中心/basicConfig/serverConfig/cart/极速版广告）
+jd_clean = type=http-response, pattern=^https?:\/\/(?:beta-)?api\.m\.jd\.com\/(?:client\.action|api)\?(?:[^#]*&)?functionId=(?:deliverLayer|getTabHomeInfo|myOrderInfo|orderTrackBusiness|personinfoBusiness|start|welcomeHome|basicConfig|serverConfig|cart|lite_advertising), script-path=https://cdn.jsdelivr.net/gh/ReLIFE-1/egern-modules@main/scripts/jingdong.js?v=3.0.0, requires-body=true, max-size=-1, timeout=60
 
-# 京东比价 - 获取慢慢买 Cookie (监听底栏【我的】获取设备凭证)
-jd_price_cookie = type=http-request, pattern=^https?:\/\/apapia-sqk-weblogic\.manmanbuy\.com\/baoliao\/center\/menu, script-path=https://cdn.jsdelivr.net/gh/ReLIFE-1/egern-modules@main/scripts/jd_price_cookie.js?v=2.2.0, requires-body=true, max-size=-1, timeout=60
+# 京东比价 - 获取慢慢买 Cookie 与设备指纹（唯一慢慢买规则，避免双脚本冲突）
+jd_price_cookie = type=http-request, pattern=^https?:\/\/apapia-sqk-weblogic\.manmanbuy\.com\/, script-path=https://cdn.jsdelivr.net/gh/ReLIFE-1/egern-modules@main/scripts/jd_price_cookie.js?v=3.0.0, requires-body=true, max-size=-1, timeout=60
 
-# 京东比价 - 慢慢买拦截提示 (探针：捕获任意请求提示正在监听，无需 body)
-jd_price_cookie_start = type=http-request, pattern=^https?:\/\/(?:[a-zA-Z0-9-]+\.)?manmanbuy\.com\/, script-path=https://cdn.jsdelivr.net/gh/ReLIFE-1/egern-modules@main/scripts/jd_price_cookie.js?v=2.2.0, timeout=60
+# 京东比价 - 详情嵌入版（表格图，默认启用）
+# 如需切换为折线图/通知版，请先注释下方 jd_price_embed，再取消对应行的注释（各模式互斥）
+jd_price_embed = type=http-response, pattern=^https?:\/\/(?:lite-)?in\.m\.jd\.com\/product\/graphext\/\d+\.html, script-path=https://cdn.jsdelivr.net/gh/ReLIFE-1/egern-modules@main/scripts/jd_price_embed.js?v=3.0.0, requires-body=true, max-size=-1, timeout=60
 
-# 京东比价 - 标题嵌入版
-jd_price_title = type=http-response, pattern=^https?:\/\/api\.m\.jd\.com\/client\.action\?functionId=(wareBusiness|serverConfig|basicConfig), script-path=https://cdn.jsdelivr.net/gh/ReLIFE-1/egern-modules@main/scripts/jd_price_embed.js?v=2.2.0, requires-body=true, max-size=-1, timeout=60
+# 京东比价 - 详情嵌入版（原生 SVG 折线图，默认关闭）
+# jd_price_chart = type=http-response, pattern=^https?:\/\/(?:lite-)?in\.m\.jd\.com\/product\/graphext\/\d+\.html, script-path=https://cdn.jsdelivr.net/gh/ReLIFE-1/egern-modules@main/scripts/jd_price_chart.js?v=3.0.0, requires-body=true, max-size=-1, timeout=60
 
-# 京东比价 - 详情通知版
-jd_price_notify = type=http-request, pattern=^https?:\/\/in\.m\.jd\.com\/product\/graphext\/\d+\.html, script-path=https://cdn.jsdelivr.net/gh/ReLIFE-1/egern-modules@main/scripts/jd_price_cookie.js?v=2.2.0, timeout=60
+# 京东比价 - 详情通知版（默认关闭）
+# jd_price_notify = type=http-request, pattern=^https?:\/\/(?:lite-)?in\.m\.jd\.com\/product\/graphext\/\d+\.html, script-path=https://cdn.jsdelivr.net/gh/ReLIFE-1/egern-modules@main/scripts/jd_price_cookie.js?v=3.0.0, timeout=60
 
-# 京东比价 - 详情嵌入版（表格图）
-jd_price_embed = type=http-response, pattern=^https?:\/\/in\.m\.jd\.com\/product\/graphext\/\d+\.html, script-path=https://cdn.jsdelivr.net/gh/ReLIFE-1/egern-modules@main/scripts/jd_price_embed.js?v=2.2.0, requires-body=true, max-size=-1, timeout=60
-
-# 京东比价 - 详情嵌入版（折线图）
-jd_price_chart = type=http-response, pattern=^https?:\/\/in\.m\.jd\.com\/product\/graphext\/\d+\.html, script-path=https://cdn.jsdelivr.net/gh/ReLIFE-1/egern-modules@main/scripts/jd_price_chart.js?v=2.2.0, requires-body=true, max-size=-1, timeout=60
+# 京东比价 - 标题嵌入版（默认关闭，仅拦截 wareBusiness）
+# jd_price_title = type=http-response, pattern=^https?:\/\/api\.m\.jd\.com\/client\.action\?(?:[^#]*&)?functionId=wareBusiness, script-path=https://cdn.jsdelivr.net/gh/ReLIFE-1/egern-modules@main/scripts/jd_price_embed.js?v=3.0.0, requires-body=true, max-size=-1, timeout=60
 
 [MITM]
-hostname = %APPEND% api.m.jd.com, in.m.jd.com, apapia-sqk-weblogic.manmanbuy.com, apapia-history-weblogic.manmanbuy.com, app.manmanbuy.com, api.manmanbuy.com, *.manmanbuy.com, manmanbuy.com, m.360buyimg.com
+hostname = %APPEND% api.m.jd.com, in.m.jd.com, lite-in.m.jd.com, apapia-sqk-weblogic.manmanbuy.com, m.360buyimg.com, storage.360buyimg.com, bdsp-x.jd.com, dsp-x.jd.com
