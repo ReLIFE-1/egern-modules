@@ -120,7 +120,7 @@ scriptings:
   - http_response:
       name: "[YouTube] 响应体增强与去广告"
       match: '^https?:\/\/youtubei(?:-att)?\.googleapis\.com\/youtubei\/v1\/(browse|next|player|search|reel\/reel_watch_sequence|guide|account\/get_setting|get_watch|log_event|config)(?:\?.*)?$'
-      script_url: "https://cdn.jsdelivr.net/gh/ReLIFE-1/egern-modules@main/scripts/youtube_response.js?v=1.0.0"
+      script_url: "https://cdn.jsdelivr.net/gh/ReLIFE-1/egern-modules@main/scripts/youtube/youtube_response.js?v=1.0.0"
       body_required: true
       binary_body: true
       max_body_size: 10485760
@@ -136,7 +136,7 @@ scriptings:
   - http_response:
       name: "[YouTube] 本地 UMP initplayback 解密净化"
       match: '^https?:\/\/[\w-]+\.googlevideo\.com\/initplayback.+&ack.*'
-      script_url: "https://cdn.jsdelivr.net/gh/ReLIFE-1/egern-modules@main/scripts/youtube_ump.js?v=1.0.0"
+      script_url: "https://cdn.jsdelivr.net/gh/ReLIFE-1/egern-modules@main/scripts/youtube/youtube_ump.js?v=1.0.0"
       body_required: true
       binary_body: true
       max_body_size: 10485760
@@ -148,7 +148,7 @@ scriptings:
   - http_request:
       name: "[YouTube] initplayback 请求校验"
       match: '^https?:\/\/[\w-]+\.googlevideo\.com\/initplayback.+&ack.*'
-      script_url: "https://cdn.jsdelivr.net/gh/ReLIFE-1/egern-modules@main/scripts/youtube_request.js?v=1.0.0"
+      script_url: "https://cdn.jsdelivr.net/gh/ReLIFE-1/egern-modules@main/scripts/youtube/youtube_request.js?v=1.0.0"
       body_required: true
       binary_body: true
       max_body_size: 10485760
@@ -160,7 +160,7 @@ scriptings:
   - http_request:
       name: "[YouTube] log_event 请求头净化"
       match: '^https?:\/\/youtubei(?:-att)?\.googleapis\.com\/youtubei\/v1\/log_event'
-      script_url: "https://cdn.jsdelivr.net/gh/ReLIFE-1/egern-modules@main/scripts/youtube_request.js?v=1.0.0"
+      script_url: "https://cdn.jsdelivr.net/gh/ReLIFE-1/egern-modules@main/scripts/youtube/youtube_request.js?v=1.0.0"
       body_required: false
       timeout: 60
       env:

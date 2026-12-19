@@ -267,7 +267,7 @@ scriptings:
   - http_response:
       name: "[App] 响应体净化"
       match: '^https?:\/\/api\.example\.com\/home'
-      script_url: "https://cdn.jsdelivr.net/gh/ReLIFE-1/egern-modules@main/scripts/app.js?v=1.0.0"
+      script_url: "https://cdn.jsdelivr.net/gh/ReLIFE-1/egern-modules@main/scripts/app/app.js?v=1.0.0"
       body_required: true      # 默认 false；读写 body 时必须设为 true
       # binary_body: false     # 处理图片/Protobuf 等二进制体时设为 true
       update_interval: 86400   # 默认 86400 秒（24 小时）
@@ -278,13 +278,13 @@ scriptings:
 ```ini
 # Surge .sgmodule
 [Script]
-app_clean = type=http-response, pattern=^https?:\/\/api\.example\.com\/home, script-path=https://cdn.jsdelivr.net/gh/ReLIFE-1/egern-modules@main/scripts/app.js?v=1.0.0, requires-body=true, max-size=-1, timeout=60
+app_clean = type=http-response, pattern=^https?:\/\/api\.example\.com\/home, script-path=https://cdn.jsdelivr.net/gh/ReLIFE-1/egern-modules@main/scripts/app/app.js?v=1.0.0, requires-body=true, max-size=-1, timeout=60
 ```
 
 ```ini
 # Loon .plugin
 [Script]
-http-response ^https?:\/\/api\.example\.com\/home script-path=https://cdn.jsdelivr.net/gh/ReLIFE-1/egern-modules@main/scripts/app.js?v=1.0.0, requires-body=true, timeout=60, tag=[App]响应体净化, enable={App_Enable}
+http-response ^https?:\/\/api\.example\.com\/home script-path=https://cdn.jsdelivr.net/gh/ReLIFE-1/egern-modules@main/scripts/app/app.js?v=1.0.0, requires-body=true, timeout=60, tag=[App]响应体净化, enable={App_Enable}
 ```
 
 #### 2) 防止双脚本冲突与互斥模式设计
@@ -326,7 +326,7 @@ http-response ^https?:\/\/api\.example\.com\/home script-path=https://cdn.jsdeli
 
 ### 2. 跨端防御性代码骨架
 
-如果脚本需要同时服务 `.yaml`、`.sgmodule` 和 `.plugin`，建议采用如下兼容与容错封装（参考本仓库 `scripts/jingdong.js` 与 `scripts/jd_price_*.js`）：
+如果脚本需要同时服务 `.yaml`、`.sgmodule` 和 `.plugin`，建议采用如下兼容与容错封装（参考本仓库 `scripts/jingdong/jingdong.js` 与 `scripts/jingdong/jd_price_*.js`）：
 
 ```javascript
 (function () {
@@ -391,13 +391,13 @@ http-response ^https?:\/\/api\.example\.com\/home script-path=https://cdn.jsdeli
 ## 五、 仓库托管、CDN 缓存与分发规范
 
 1. **100% 独立自托管**
-   * 所有模块文件（`.yaml` / `.sgmodule` / `.plugin`）与脚本（`scripts/*.js`）统一托管在 [`ReLIFE-1/egern-modules`](https://github.com/ReLIFE-1/egern-modules)。
+   * 所有模块文件（`.yaml` / `.sgmodule` / `.plugin`）与脚本（`scripts/<module>/*.js`）统一托管在 [`ReLIFE-1/egern-modules`](https://github.com/ReLIFE-1/egern-modules)。
    * **禁止直接引用第三方仓库 raw 链接**作为核心功能脚本，避免对方删库、重命名或改版导致模块失效。
 2. **CDN 镜像与强制缓存刷新（`?v=` 版本戳）**
    * GitHub `raw.githubusercontent.com` 在中国大陆网络环境下常不稳定，分发时推荐使用 **jsDelivr CDN**：
      * 主链接：`https://cdn.jsdelivr.net/gh/ReLIFE-1/egern-modules@main/<filename>.sgmodule`
      * 备选镜像：`https://fastly.jsdelivr.net/gh/ReLIFE-1/egern-modules@main/<filename>.sgmodule`
-   * **⚠️ 强缓存避坑**：jsDelivr 对 `@main` 分支存在较长缓存周期（更新后可能延迟数小时至一天）。**每次修改 `scripts/*.js` 后，必须同步更新所有模块引用 URL 末尾的版本号查询参数**（如 `?v=2.0.0` → `?v=2.0.1`），确保用户更新模块后立刻拉取到最新脚本。
+   * **⚠️ 强缓存避坑**：jsDelivr 对 `@main` 分支存在较长缓存周期（更新后可能延迟数小时至一天）。**每次修改 `scripts/<module>/*.js` 后，必须同步更新所有模块引用 URL 末尾的版本号查询参数**（如 `?v=2.0.0` → `?v=2.0.1`），确保用户更新模块后立刻拉取到最新脚本。
 3. **URL Scheme 与 Universal Link 一键导入**
    * Egern 支持以下两种一键添加链接（`url` 参数必须经过完整 URL 编码）：
      * 自定义 Scheme：`egern:/modules/new?url=https%3A%2F%2Fcdn.jsdelivr.net%2Fgh%2FReLIFE-1%2Fegern-modules%40main%2F<filename>.sgmodule`

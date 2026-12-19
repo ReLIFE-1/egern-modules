@@ -238,14 +238,14 @@ scriptings:
   - http_response:
       name: "[京东] 移除广告"
       match: '^https?:\/\/(?:beta-)?api\.m\.jd\.com\/(?:client\.action|api)\?(?:[^#]*&)?functionId=(?:deliverLayer|getTabHomeInfo|myOrderInfo|orderTrackBusiness|personinfoBusiness|start|welcomeHome|basicConfig|serverConfig|cart|lite_advertising)'
-      script_url: "https://cdn.jsdelivr.net/gh/ReLIFE-1/egern-modules@main/scripts/jingdong.js?v=3.0.0"
+      script_url: "https://cdn.jsdelivr.net/gh/ReLIFE-1/egern-modules@main/scripts/jingdong/jingdong.js?v=3.0.0"
       body_required: true
       timeout: 60
 
   - http_request:
       name: "[京东比价] 获取慢慢买Cookie"
       match: '^https?:\/\/apapia-sqk-weblogic\.manmanbuy\.com\/'
-      script_url: "https://cdn.jsdelivr.net/gh/ReLIFE-1/egern-modules@main/scripts/jd_price_cookie.js?v=3.0.0"
+      script_url: "https://cdn.jsdelivr.net/gh/ReLIFE-1/egern-modules@main/scripts/jingdong/jd_price_cookie.js?v=3.0.0"
       body_required: true
       timeout: 60
       disabled: {{{MANMANBUY_COOKIE_DISABLED}}}
@@ -253,7 +253,7 @@ scriptings:
   - http_response:
       name: "[京东比价] 标题嵌入版"
       match: '^https?:\/\/api\.m\.jd\.com\/client\.action\?(?:[^#]*&)?functionId=wareBusiness'
-      script_url: "https://cdn.jsdelivr.net/gh/ReLIFE-1/egern-modules@main/scripts/jd_price_embed.js?v=3.0.0"
+      script_url: "https://cdn.jsdelivr.net/gh/ReLIFE-1/egern-modules@main/scripts/jingdong/jd_price_embed.js?v=3.0.0"
       body_required: true
       timeout: 60
       disabled: {{{JDPRICE_TITLE_EMBED_DISABLED}}}
@@ -261,14 +261,14 @@ scriptings:
   - http_request:
       name: "[京东比价] 详情通知版"
       match: '^https?:\/\/(?:lite-)?in\.m\.jd\.com\/product\/graphext\/\d+\.html'
-      script_url: "https://cdn.jsdelivr.net/gh/ReLIFE-1/egern-modules@main/scripts/jd_price_cookie.js?v=3.0.0"
+      script_url: "https://cdn.jsdelivr.net/gh/ReLIFE-1/egern-modules@main/scripts/jingdong/jd_price_cookie.js?v=3.0.0"
       timeout: 60
       disabled: {{{JDPRICE_DETAIL_NOTIFY_DISABLED}}}
 
   - http_response:
       name: "[京东比价] 详情嵌入版（表格图）"
       match: '^https?:\/\/(?:lite-)?in\.m\.jd\.com\/product\/graphext\/\d+\.html'
-      script_url: "https://cdn.jsdelivr.net/gh/ReLIFE-1/egern-modules@main/scripts/jd_price_embed.js?v=3.0.0"
+      script_url: "https://cdn.jsdelivr.net/gh/ReLIFE-1/egern-modules@main/scripts/jingdong/jd_price_embed.js?v=3.0.0"
       body_required: true
       timeout: 60
       disabled: {{{JDPRICE_DETAIL_EMBED_TABLE_DISABLED}}}
@@ -276,7 +276,7 @@ scriptings:
   - http_response:
       name: "[京东比价] 详情嵌入版（折线图）"
       match: '^https?:\/\/(?:lite-)?in\.m\.jd\.com\/product\/graphext\/\d+\.html'
-      script_url: "https://cdn.jsdelivr.net/gh/ReLIFE-1/egern-modules@main/scripts/jd_price_chart.js?v=3.0.0"
+      script_url: "https://cdn.jsdelivr.net/gh/ReLIFE-1/egern-modules@main/scripts/jingdong/jd_price_chart.js?v=3.0.0"
       body_required: true
       timeout: 60
       disabled: {{{JDPRICE_DETAIL_EMBED_LINE_DISABLED}}}

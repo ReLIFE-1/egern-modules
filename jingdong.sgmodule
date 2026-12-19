@@ -83,23 +83,23 @@ http-response ^https?:\/\/apapia-sqk-weblogic\.manmanbuy\.com\/ header-del alt-s
 
 [Script]
 # 京东去广告（含开屏/首页/订单/物流/个人中心/basicConfig/serverConfig/cart/极速版广告）
-jd_clean = type=http-response, pattern=^https?:\/\/(?:beta-)?api\.m\.jd\.com\/(?:client\.action|api)\?(?:[^#]*&)?functionId=(?:deliverLayer|getTabHomeInfo|myOrderInfo|orderTrackBusiness|personinfoBusiness|start|welcomeHome|basicConfig|serverConfig|cart|lite_advertising), script-path=https://cdn.jsdelivr.net/gh/ReLIFE-1/egern-modules@main/scripts/jingdong.js?v=3.0.0, requires-body=true, max-size=-1, timeout=60
+jd_clean = type=http-response, pattern=^https?:\/\/(?:beta-)?api\.m\.jd\.com\/(?:client\.action|api)\?(?:[^#]*&)?functionId=(?:deliverLayer|getTabHomeInfo|myOrderInfo|orderTrackBusiness|personinfoBusiness|start|welcomeHome|basicConfig|serverConfig|cart|lite_advertising), script-path=https://cdn.jsdelivr.net/gh/ReLIFE-1/egern-modules@main/scripts/jingdong/jingdong.js?v=3.0.0, requires-body=true, max-size=-1, timeout=60
 
 # 京东比价 - 获取慢慢买 Cookie 与设备指纹（唯一慢慢买规则，避免双脚本冲突）
-jd_price_cookie = type=http-request, pattern=^https?:\/\/apapia-sqk-weblogic\.manmanbuy\.com\/, script-path=https://cdn.jsdelivr.net/gh/ReLIFE-1/egern-modules@main/scripts/jd_price_cookie.js?v=3.0.0, requires-body=true, max-size=-1, timeout=60
+jd_price_cookie = type=http-request, pattern=^https?:\/\/apapia-sqk-weblogic\.manmanbuy\.com\/, script-path=https://cdn.jsdelivr.net/gh/ReLIFE-1/egern-modules@main/scripts/jingdong/jd_price_cookie.js?v=3.0.0, requires-body=true, max-size=-1, timeout=60
 
 # 京东比价 - 详情嵌入版（表格图，默认启用）
 # 如需切换为折线图/通知版，请先注释下方 jd_price_embed，再取消对应行的注释（各模式互斥）
-jd_price_embed = type=http-response, pattern=^https?:\/\/(?:lite-)?in\.m\.jd\.com\/product\/graphext\/\d+\.html, script-path=https://cdn.jsdelivr.net/gh/ReLIFE-1/egern-modules@main/scripts/jd_price_embed.js?v=3.0.0, requires-body=true, max-size=-1, timeout=60
+jd_price_embed = type=http-response, pattern=^https?:\/\/(?:lite-)?in\.m\.jd\.com\/product\/graphext\/\d+\.html, script-path=https://cdn.jsdelivr.net/gh/ReLIFE-1/egern-modules@main/scripts/jingdong/jd_price_embed.js?v=3.0.0, requires-body=true, max-size=-1, timeout=60
 
 # 京东比价 - 详情嵌入版（原生 SVG 折线图，默认关闭）
-# jd_price_chart = type=http-response, pattern=^https?:\/\/(?:lite-)?in\.m\.jd\.com\/product\/graphext\/\d+\.html, script-path=https://cdn.jsdelivr.net/gh/ReLIFE-1/egern-modules@main/scripts/jd_price_chart.js?v=3.0.0, requires-body=true, max-size=-1, timeout=60
+# jd_price_chart = type=http-response, pattern=^https?:\/\/(?:lite-)?in\.m\.jd\.com\/product\/graphext\/\d+\.html, script-path=https://cdn.jsdelivr.net/gh/ReLIFE-1/egern-modules@main/scripts/jingdong/jd_price_chart.js?v=3.0.0, requires-body=true, max-size=-1, timeout=60
 
 # 京东比价 - 详情通知版（默认关闭）
-# jd_price_notify = type=http-request, pattern=^https?:\/\/(?:lite-)?in\.m\.jd\.com\/product\/graphext\/\d+\.html, script-path=https://cdn.jsdelivr.net/gh/ReLIFE-1/egern-modules@main/scripts/jd_price_cookie.js?v=3.0.0, timeout=60
+# jd_price_notify = type=http-request, pattern=^https?:\/\/(?:lite-)?in\.m\.jd\.com\/product\/graphext\/\d+\.html, script-path=https://cdn.jsdelivr.net/gh/ReLIFE-1/egern-modules@main/scripts/jingdong/jd_price_cookie.js?v=3.0.0, timeout=60
 
 # 京东比价 - 标题嵌入版（默认关闭，仅拦截 wareBusiness）
-# jd_price_title = type=http-response, pattern=^https?:\/\/api\.m\.jd\.com\/client\.action\?(?:[^#]*&)?functionId=wareBusiness, script-path=https://cdn.jsdelivr.net/gh/ReLIFE-1/egern-modules@main/scripts/jd_price_embed.js?v=3.0.0, requires-body=true, max-size=-1, timeout=60
+# jd_price_title = type=http-response, pattern=^https?:\/\/api\.m\.jd\.com\/client\.action\?(?:[^#]*&)?functionId=wareBusiness, script-path=https://cdn.jsdelivr.net/gh/ReLIFE-1/egern-modules@main/scripts/jingdong/jd_price_embed.js?v=3.0.0, requires-body=true, max-size=-1, timeout=60
 
 [MITM]
 hostname = %APPEND% api.m.jd.com, in.m.jd.com, lite-in.m.jd.com, apapia-sqk-weblogic.manmanbuy.com, m.360buyimg.com, storage.360buyimg.com, bdsp-x.jd.com, dsp-x.jd.com

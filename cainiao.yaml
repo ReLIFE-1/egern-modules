@@ -172,7 +172,7 @@ scriptings:
   - http_response:
       name: "[菜鸟] 响应体净化"
       match: '^https?:\/\/(?:netflow-mtop|nbcps-mtop|cn-acs\.m|e2e-mtop|longquan-mtop|guide-acs\.m|trade-acs\.m)\.(?:cainiao|taobao)\.com\/gw\/mtop\.(?:cainiao\.(?:guoguo\.nbnetflow\.ads|adx\.flyad\.getad|nbcps\.presentation\.fetch|app\.e2e\.engine|nbpresentation\.(?:protocol\.homepage|homepage\.merge|pickup\.empty\.page)\.get)|com\.cainiao\.longquan\.place\.getpageresourcecontent|nbfriend\.message\.conversation\.list)'
-      script_url: "https://cdn.jsdelivr.net/gh/ReLIFE-1/egern-modules@main/scripts/cainiao.js?v=2.0.0"
+      script_url: "https://cdn.jsdelivr.net/gh/ReLIFE-1/egern-modules@main/scripts/cainiao/cainiao.js?v=2.0.0"
       body_required: true
       timeout: 60
 

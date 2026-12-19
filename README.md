@@ -65,7 +65,7 @@
 
 * **模块说明**（`v1.0.0`，移植并优化自 `Maasea/sgmodule`）：去除 YouTube & YouTube Music 开屏/信息流/播放前/中插 (`player/ad_break`)/Shorts 广告，解锁画中画与后台播放，支持视频字幕翻译与 YouTube Music 歌词翻译。
 * **相比上游的核心优化**：
-  * **100% 本地自托管，零第三方 Worker 依赖**：移除上游对 `init-stream.maasea.workers.dev` 的重定向，恢复本地 AES-CTR/HMAC/gzip UMP 解密（`youtube_ump.js`），修复自动连播报错（#111）并支持 `compressionAlgorithm`（NONE/GZIP）安全解析。
+  * **100% 本地自托管，零第三方 Worker 依赖**：移除上游对 `init-stream.maasea.workers.dev` 的重定向，恢复本地 AES-CTR/HMAC/gzip UMP 解密（`scripts/youtube/youtube_ump.js`），修复自动连播报错（#111）并支持 `compressionAlgorithm`（NONE/GZIP）安全解析。
   * **拦截新版中插广告**：在 `Map Local` / `Rewrite` 层直接拦截 `/youtubei/v1/player/ad_break` 返回合法 0 字节空响应（#110），节省流量与脚本耗时。
   * **补充 `youtubei-att.googleapis.com` 覆盖与 QUIC/HTTP3 防绕过**：阻止相关域名走 QUIC/UDP 443 并剔除 `alt-svc` 响应头，拦截纯 Google 广告域；`MITM` 不含 `*.youtube.com` 避免证书校验异常。
   * **性能与健壮性修复**：`log_event` 请求脚本改为 `requires-body=0`；保留 Shorts `adClientParams.isAd` 精准判定（#100）；修复空 `User-Agent`/`playabilityStatus`/`captionTracks` 崩溃（#87/#103）；广告缓存升级 `v1.1`（禁止缓存空 `eml` 并限制单表上限 200 条）；恢复 YouTube Music 歌词翻译并支持 Egern 原生 `ctx.env` / `ctx.storage`。
@@ -109,3 +109,5 @@
 ## 📖 开发与编写规范
 
 本项目的所有模块均严格遵循 [Egern 模块编写规范与注意事项](SPECIFICATION.md)，包含模块格式选型、反 HTTPDNS 策略、轻量化重写与防御性脚本编写标准。
+
+各模块脚本按目录归档于 [`scripts/`](scripts/README.md)（`cainiao/`、`jingdong/`、`youtube/`）。
