@@ -23,14 +23,14 @@ scripts/
 
 | 目录 | 脚本文件 | 版本 | 职责 | 对应模块文件 |
 | :--- | :--- | :--- | :--- | :--- |
-| `cainiao/` | `cainiao.js` | `v2.0.0` | 菜鸟开屏、首页、发现页、取件空页及消息中心广告净化 | `cainiao.sgmodule`, `cainiao.yaml` |
-| `jingdong/` | `jingdong.js` | `v3.0.0` | 京东开屏/首页/订单/物流/个人中心去广告，禁用 HTTPDNS 与直连 VIP | `jingdong.sgmodule`, `jingdong.plugin`, `jingdong.yaml` |
-| `jingdong/` | `jd_price_cookie.js` | `v3.0.0` | 捕获慢慢买 Cookie 与设备指纹；提供详情通知版比价（互斥模式） | `jingdong.sgmodule`, `jingdong.plugin`, `jingdong.yaml` |
-| `jingdong/` | `jd_price_embed.js` | `v3.0.0` | 详情表格图嵌入版（默认）与标题嵌入版比价（互斥模式） | `jingdong.sgmodule`, `jingdong.plugin`, `jingdong.yaml` |
-| `jingdong/` | `jd_price_chart.js` | `v3.0.0` | 详情原生 SVG 交互式折线图比价（零外部依赖，互斥模式） | `jingdong.sgmodule`, `jingdong.plugin`, `jingdong.yaml` |
-| `youtube/` | `youtube_request.js` | `v1.1.0` | 处理 `log_event` 与 `initplayback` 请求（支持 `local` / `fallback` 模式与 `_compat.$argument`） | `youtube.sgmodule`, `youtube.plugin`, `youtube.yaml` |
-| `youtube/` | `youtube_response.js` | `v1.1.0` | 响应体去广告、后台播放/画中画解锁、字幕与歌词翻译（兼容中文语言别名与 `tlang` 修复） | `youtube.sgmodule`, `youtube.plugin`, `youtube.yaml` |
-| `youtube/` | `youtube_ump.js` | `v1.1.0` | UMP `initplayback` 本地 AES-CTR/HMAC/gzip 解密净化与字幕翻译 | `youtube.sgmodule`, `youtube.plugin`, `youtube.yaml` |
+| `cainiao/` | `cainiao.js` | `v2.0.0` | 菜鸟开屏、首页、发现页、取件空页及消息中心广告净化 | `cainiao.sgmodule` |
+| `jingdong/` | `jingdong.js` | `v3.0.0` | 京东开屏/首页/订单/物流/个人中心去广告，禁用 HTTPDNS 与直连 VIP | `jingdong.sgmodule` |
+| `jingdong/` | `jd_price_cookie.js` | `v3.0.0` | 捕获慢慢买 Cookie 与设备指纹；提供详情通知版比价（互斥模式） | `jingdong.sgmodule` |
+| `jingdong/` | `jd_price_embed.js` | `v3.0.0` | 详情表格图嵌入版（默认）与标题嵌入版比价（互斥模式） | `jingdong.sgmodule` |
+| `jingdong/` | `jd_price_chart.js` | `v3.0.0` | 详情原生 SVG 交互式折线图比价（零外部依赖，互斥模式） | `jingdong.sgmodule` |
+| `youtube/` | `youtube_request.js` | `v1.1.0` | 处理 `log_event` 与 `initplayback` 请求（支持 `local` / `fallback` 模式） | `youtube.sgmodule` |
+| `youtube/` | `youtube_response.js` | `v1.1.0` | 响应体去广告、后台播放/画中画解锁、字幕与歌词翻译（兼容中文语言别名与 `tlang` 修复） | `youtube.sgmodule` |
+| `youtube/` | `youtube_ump.js` | `v1.1.0` | UMP `initplayback` 本地 AES-CTR/HMAC/gzip 解密净化与字幕翻译 | `youtube.sgmodule` |
 
 ## 维护说明
 
