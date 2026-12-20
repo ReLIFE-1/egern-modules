@@ -14,10 +14,10 @@ scripts/
 │   ├── jd_price_embed.js   # 京东比价（详情表格图嵌入 & 标题嵌入）
 │   └── jd_price_chart.js   # 京东比价（详情原生 SVG 交互式折线图）
 └── youtube/
-    ├── youtube_request.js  # YouTube 请求处理（log_event / initplayback / 多密钥校验）
-    ├── youtube_response.js # YouTube 响应体去广告增强、多密钥轮换环与歌词翻译
-    ├── youtube_subtitle.js # YouTube 客户端代理字幕翻译（timedtext JSON3/VTT/XML）
-    └── youtube_ump.js      # YouTube UMP initplayback 本地多密钥解密净化
+    ├── youtube_request.js  # YouTube 请求处理（log_event / config 密钥刷新 & initplayback 校验）
+    ├── youtube_response.js # YouTube 响应体 2026 多容器去广告、密钥捕获与 POST 歌词翻译
+    ├── youtube_subtitle.js # YouTube 客户端代理字幕翻译（timedtext SRV3/JSON3/VTT/XML POST 分片）
+    └── youtube_ump.js      # YouTube UMP initplayback 本地多片多密钥解密净化
 ```
 
 ## 脚本清单
@@ -29,10 +29,10 @@ scripts/
 | `jingdong/` | `jd_price_cookie.js` | `v3.0.0` | 捕获慢慢买 Cookie 与设备指纹；提供详情通知版比价（互斥模式） | `jingdong.sgmodule` |
 | `jingdong/` | `jd_price_embed.js` | `v3.0.0` | 详情表格图嵌入版（默认）与标题嵌入版比价（互斥模式） | `jingdong.sgmodule` |
 | `jingdong/` | `jd_price_chart.js` | `v3.0.0` | 详情原生 SVG 交互式折线图比价（零外部依赖，互斥模式） | `jingdong.sgmodule` |
-| `youtube/` | `youtube_request.js` | `v1.2.0` | 处理 `log_event` 与 `initplayback` 请求（多密钥校验 + `local` / `fallback` 模式） | `youtube.sgmodule` |
-| `youtube/` | `youtube_response.js` | `v1.2.0` | 响应体 2026 广告特征全覆盖、后台/画中画解锁、多密钥轮换环与免 `tk` 歌词翻译 | `youtube.sgmodule` |
-| `youtube/` | `youtube_subtitle.js` | `v1.2.0` | 客户端代理 `timedtext` 字幕翻译（绕开 `&tlang=` 报错，支持双语/仅译文） | `youtube.sgmodule` |
-| `youtube/` | `youtube_ump.js` | `v1.2.0` | UMP `initplayback` 本地 AES-CTR/HMAC/gzip 多密钥解密净化与 2026 广告过滤 | `youtube.sgmodule` |
+| `youtube/` | `youtube_request.js` | `v1.3.0` | 处理 `log_event`/`config` 按需密钥刷新与 `initplayback` 探测帧放行/多密钥校验（`local` / `fallback` 模式） | `youtube.sgmodule` |
+| `youtube/` | `youtube_response.js` | `v1.3.0` | 响应体 2026 多容器广告（`adSlotRenderer`/信息流/Shorts/播放器）净化、密钥捕获、后台/画中画解锁与 POST 歌词翻译 | `youtube.sgmodule` |
+| `youtube/` | `youtube_subtitle.js` | `v1.3.0` | 客户端代理 `timedtext` 字幕翻译（无状态 302 保留 `pot=`、修复 SRV3 XML 与 POST 分片翻译，支持双语/仅译文） | `youtube.sgmodule` |
+| `youtube/` | `youtube_ump.js` | `v1.3.0` | UMP `initplayback` 本地 AES-CTR/HMAC/gzip 多片多密钥解密净化、三形态载荷与 2026 广告过滤 | `youtube.sgmodule` |
 
 ## 维护说明
 

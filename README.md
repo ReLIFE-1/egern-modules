@@ -59,13 +59,13 @@
 
 <img src="https://cdn.jsdelivr.net/gh/sooyaaabo/IconLibrary@main/App/YouTube.png" width="48" height="48" alt="YouTube" />
 
-* **模块说明**（`v1.2.0`，移植并优化自 `Maasea/sgmodule`）：去除 YouTube & YouTube Music 开屏/信息流/播放前/中插 (`player/ad_break`)/Shorts/赞助内容广告，解锁画中画与后台播放，内置客户端代理字幕翻译与 YouTube Music 歌词翻译。
+* **模块说明**（`v1.3.0`，移植并优化自 `Maasea/sgmodule`）：去除 YouTube & YouTube Music 开屏/信息流/播放前/中插 (`player/ad_break`)/Shorts/赞助内容广告，解锁画中画与后台播放，内置客户端代理字幕翻译与 YouTube Music 歌词翻译。
 * **相比上游的核心优化**：
-  * **100% 本地自托管，多密钥轮换环（零第三方 Worker 依赖）**：移除上游对 `init-stream.maasea.workers.dev` 的重定向；恢复本地 AES-CTR/HMAC/gzip UMP 解密并保留最多 3 组历史轮换密钥防止并发解密失败；放宽 `initplayback` 匹配覆盖不带 `&ack` 的新版请求（跳过 `owc=yes&pai=0&pvi=0` 探测帧）。
-  * **2026 新版广告全面拦截**：补齐 5 类 `.eml` 广告模板、赞助/推广 Protobuf 字段（`454362329` / `491441836` / `455507059`）、任意长度 `"/pagead/"` 追踪标识与播放器 `paidPromotion` 字段 `61`；在 `Map Local` 拦截 `/player/ad_break` 返回合法 0 字节空响应（#110），并补充 `&oad`、`(pagead|pcs)/`、`api/stats/ads` 规则。
-  * **客户端代理字幕翻译（彻底修复点击 `&tlang=` 报错）**：新增 `youtube_subtitle.js`，在请求阶段记录目标语言并 302 将 `&tlang=` 转为 `&subtype=Translate` 拉取合法原字幕，在响应阶段本地调用 `translate.googleapis.com` 翻译（支持 JSON3 / WebVTT / SRV3 XML / Legacy XML 与 LRU 缓存），异常时自动回落原字幕无报错弹窗；歌词翻译同步升级为免 `tk` 接口。
-  * **补充 `youtubei-att.googleapis.com` 覆盖与 QUIC/UDP 防绕过**：阻止 YouTube 核心域走 QUIC/UDP 并剔除 `alt-svc` 响应头，`MITM` 排除 `redirector*.googlevideo.com`。
-  * **可配置参数与健壮性优化**：`.sgmodule` `[Script]` 行零空格确保 `#!arguments` 准确注入；自动将 `zh-CN`/`zh-TW`/`简体中文`/`繁体中文` 归一为标准代码；`log_event` 改为 `requires-body=0`；保留 Shorts `adClientParams.isAd`（#100）与空字段安全防护（#87/#103）。
+  * **Egern 零前瞻正则与 MITM 兼容重构**：全面移除 `.sgmodule` 内所有正则前瞻断言（`(?!)`/`(?=)`），将 `initplayback` 探测帧跳过逻辑迁入脚本层；移除与 Onesie `&oad` 冲突的旧拦截规则与 `[MITM]` `-redirector` 排除前缀；将 `/player/ad_break` 改由 `[URL Rewrite] reject-200` 返回 0 字节合法空 Protobuf（规避 `[Map Local] data=""` 导入风险）；对核心域名定向拦截 `QUIC` 与 `UDP/443` 并覆盖 `[\w.-]+\.googlevideo\.com` 多级子域与 `youtubei-att.googleapis.com`。
+  * **100% 本地自托管，修复密钥捕获与多片 UMP 解密**：移除上游 `init-stream.maasea.workers.dev` 依赖；修复空消息 Protobuf 解码偏移导致的 `config` 密钥捕获异常及 `log_event`/`config` 请求误删 `content-encoding` 的问题（按需剔除 `x-youtube-hot-hash-data`）；支持多片连续 `ONESIE_DATA` 聚合、三种 `OnesieInnertubeResponse` 载荷形态、`Uint8Array` 紧致切片与多密钥轮换环。
+  * **2026 多容器广告深度覆盖**：补齐 `adSlotRenderer`（`424701016`）与多容器（`richItemContents`、`sectionListSupportedRenderers` 直出项、`itemSectionRenderer`、`richGridRenderer` 及续载动作）线格式安全裁剪，移除动态缓存误白名单；补全播放器 `playerAds`/`adBreakParams`/`adBreakHeartbeatParams` 剔除、Shorts `reel/reel_item_watch` 与 `adClientParams` 检测，并修复 `blockShorts:false` 隔离。
+  * **客户端代理字幕翻译（修复 SRV3 XML 与 `timedtext` 报错）**：`youtube_subtitle.js` 修复自闭合 `<p .../>` 标签与 `<s>` 间距破坏；Google 翻译升级为分片 `POST` 并支持分片重试与单片容错；无状态 `302` 透传 `&yt_tl=` 保留 `pot=` 与 Cookie，优雅处理 `tlang=und` 原字幕切换并覆盖 `youtubei(?:-att)?\.googleapis\.com/api/timedtext`；歌词翻译同步升级为 `POST`。
+  * **参数注入与可观测性增强**：`.sgmodule` `[Script]` 行零空格确保 `#!arguments` 准确注入；兼容 `zh-CN`/`zh-TW` 语言代码与 iOS Music 平台识别；开启 `启用调试模式:true` 输出全链路结构化排查日志。
 * **可配置参数（`#!arguments`）**：
   * `屏蔽上传按钮`：隐藏底栏上传按钮（默认 `true`）
   * `屏蔽选段按钮`：隐藏 YouTube Music 选段按钮（默认 `true`）
